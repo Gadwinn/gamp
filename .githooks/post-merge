@@ -1,0 +1,6 @@
+#!/bin/sh
+# Après un merge dans main (local) : génère dist/gamp.zip des fichiers versionnés (écrase le précédent).
+[ "$(git symbolic-ref --short HEAD 2>/dev/null)" = "main" ] || exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+mkdir -p "$root/dist"
+git archive --format=zip --output="$root/dist/gamp.zip" HEAD && echo "[post-merge] ZIP généré : $root/dist/gamp.zip"
