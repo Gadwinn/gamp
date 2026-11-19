@@ -79,7 +79,7 @@ IF EXIST "%HTTPD_CONF%" (
         COPY "%HTTPD_CONF%" "%HTTPD_CONF%.backup" >NUL 2>&1
         
         @REM Use PowerShell for reliable text replacement
-        powershell -NoProfile -Command "(Get-Content '%HTTPD_CONF%') -replace '^Define SRVROOT.*', ('Define INSTALL_DIR \"%INSTALL_DIR_APACHE%\"' + \"`r`n\" + 'Define SRVROOT \"%INSTALL_DIR_APACHE%/bin/apache/Apache24\"') | Set-Content '%HTTPD_CONF%' -Encoding UTF8"
+        powershell -NoProfile -Command "(Get-Content '%HTTPD_CONF%') -replace '^Define SRVROOT.*', ('Define INSTALL_DIR \"%INSTALL_DIR_APACHE%\"' + \"`r`n\" + 'Define SRVROOT \"$${INSTALL_DIR}/bin/apache/Apache24\"') | Set-Content '%HTTPD_CONF%' -Encoding UTF8"
         
         @REM Add Include conf/extra/conf.d/*.conf at the end if not present
         FINDSTR /C:"Include conf/extra/conf.d" "%HTTPD_CONF%" >NUL 2>&1
