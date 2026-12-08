@@ -1,9 +1,16 @@
 @ECHO OFF
 SETLOCAL enableDelayedExpansion
 
-@REM Run as administrator
+@REM Run as administrator (keeping arguments, e.g. -q)
 NET SESSION >NUL 2>&1
-IF !errorLevel! NEQ 0 (Powershell start -verb runas '%0' & exit /b)
+IF !errorLevel! NEQ 0 (
+    IF "%~1"=="" (
+        Powershell start -verb runas '%~f0' -Wait
+    ) ELSE (
+        Powershell start -verb runas '%~f0' -ArgumentList '%*' -Wait
+    )
+    EXIT /B
+)
 
 SET "dp0=%~dp0"
 

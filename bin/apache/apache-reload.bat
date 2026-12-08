@@ -2,12 +2,14 @@
 SETLOCAL enableDelayedExpansion
 CHCP 65001 >NUL
 
-@REM Exécuter en tant qu'administrateur
+@REM Exécuter en tant qu'administrateur (en conservant les arguments, ex : -q)
 NET SESSION >NUL 2>&1
 IF !errorLevel! NEQ 0 (
-    ECHO Set UAC = CreateObject^("Shell.Application"^) > "%TEMP%\getadmin.vbs"
-    ECHO UAC.ShellExecute "%~s0", "%1", "", "runas", 1 >> "%TEMP%\getadmin.vbs"
-    "%TEMP%\getadmin.vbs"
+    IF "%~1"=="" (
+        Powershell start -verb runas '%~f0' -Wait
+    ) ELSE (
+        Powershell start -verb runas '%~f0' -ArgumentList '%*' -Wait
+    )
     EXIT /B
 )
 

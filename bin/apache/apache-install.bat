@@ -111,9 +111,16 @@ IF !errorLevel! NEQ 0 (
 ECHO [OK] Configuration Apache valide.
 ECHO.
 
-@REM Exécuter en tant qu'administrateur
+@REM Exécuter en tant qu'administrateur (en conservant les arguments, ex : -q)
 NET SESSION >NUL 2>&1
-IF !errorLevel! NEQ 0 (Powershell start -verb runas '%0' & exit /b)
+IF !errorLevel! NEQ 0 (
+    IF "%~1"=="" (
+        Powershell start -verb runas '%~f0' -Wait
+    ) ELSE (
+        Powershell start -verb runas '%~f0' -ArgumentList '%*' -Wait
+    )
+    EXIT /B
+)
 
 @REM Check if Apache service already exists
 SC QUERY Apache2.4 >NUL 2>&1

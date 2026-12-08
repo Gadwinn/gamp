@@ -2,9 +2,16 @@
 SETLOCAL enableDelayedExpansion
 CHCP 65001 >NUL
 
-@REM Exécuter en tant qu'administrateur
+@REM Exécuter en tant qu'administrateur (en conservant les arguments, ex : -q)
 NET SESSION >NUL 2>&1
-IF !errorLevel! NEQ 0 (Powershell start -verb runas '%0' & exit /b)
+IF !errorLevel! NEQ 0 (
+    IF "%~1"=="" (
+        Powershell start -verb runas '%~f0' -Wait
+    ) ELSE (
+        Powershell start -verb runas '%~f0' -ArgumentList '%*' -Wait
+    )
+    EXIT /B
+)
 
 SET "dp0=%~dp0"
 call "%dp0%apache\apache-start.bat" -q
