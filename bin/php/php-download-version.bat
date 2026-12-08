@@ -130,6 +130,9 @@ if errorlevel 1 (
 
 echo Extraction terminee.
 
+rem Creer le php.ini avec les reglages gamp (sans ecraser un php.ini existant)
+if not exist "%TARGET_DIR%\php.ini" call "%SCRIPT_DIR%\php-init-ini.bat" %PHP_VERSION% -q
+
 :cleanup
 if exist "%INDEX_FILE%" del "%INDEX_FILE%" 2>nul
 if exist "%DOWNLOAD_PATH%" del "%DOWNLOAD_PATH%" 2>nul
