@@ -6,9 +6,9 @@ CHCP 65001 >NUL
 NET SESSION >NUL 2>&1
 IF !errorLevel! NEQ 0 (
     IF "%~1"=="" (
-        Powershell start -verb runas '%~f0'
+        Powershell start -verb runas '%~f0' -Wait
     ) ELSE (
-        Powershell start -verb runas '%~f0' -ArgumentList '%*'
+        Powershell start -verb runas '%~f0' -ArgumentList '%*' -Wait
     )
     EXIT /B
 )
@@ -42,7 +42,7 @@ ECHO.
 :version
 @REM Demander le numéro de version souhaitée
 SET "phpVersion="
-SET /P phpVersion="Saisissez la version de PHP souhaitée (ex : 7.0.1 ou 8.5) : "
+SET /P phpVersion="Saisissez la version de PHP souhaitée (ex : 7.0.1 ou 8.6) : "
 IF NOT DEFINED phpVersion GOTO version
 
 @REM Extraire la version majeure
