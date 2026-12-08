@@ -20,21 +20,17 @@ activer la version php via `php-change-version.bat` (dans `bin/php/`), même pou
 
 lancer `apache-install.bat` (dans `bin/apache/`)
 
-## Xdebug
+## Extensions PHP (Xdebug, redis, imagick…)
 
 > si besoin
 
-aller sur [https://xdebug.org/wizard](https://xdebug.org/wizard)
+lancer `php-install-extension.bat` (dans `bin/php/`), ou directement `php-install-extension.bat 8.5 xdebug`
 
-lancer `php -i | clip` puis coller sur le site et suivre les instructions
+le script télécharge la DLL compatible, l'active dans le `php.ini` et redémarre Apache si c'est la version active
 
-placer le `.dll` dans le dossier `ext` du php concerné
+le `php.ini` doit exister dans le dossier de la version (voir `php-init-ini.bat`)
 
-ajouter dans le `php.ini` en dessous du bloc `OPcache` :
-
-```ini
-zend_extension = xdebug
-```
+au premier lancement, le module PowerShell [PhpManager](https://github.com/mlocati/powershell-phpmanager) est installé pour l'utilisateur courant
 
 ## MariaDB
 
