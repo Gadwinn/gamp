@@ -1,0 +1,180 @@
+# Refonte de gamp
+
+Document de travail : vision, décisions, résultats de tests, questions ouvertes et plan.
+Rien n'est commencé tant que les questions ouvertes bloquantes ne sont pas tranchées.
+
+## Vision
+
+gamp = gestionnaire Apache + PHP (multi-versions) + MariaDB (et autres composants) sous Windows.
+Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis interface graphique.
+
+- Utilisateurs : Willy et des collègues (public non figé), tous administrateurs de leur poste.
+- Objectif n°1 : simplicité (pas rapidité). Imposer PowerShell 7 ou Internet à l'installation est acceptable.
+- Distribution : un zip ; on le dézippe, on lance `gamp.cmd`, on se laisse guider, installation depuis zéro.
+- Mise à jour : dézipper le nouveau zip par-dessus sans rien casser, sauf écrasement voulu (config obsolète ou vulnérable).
+- AI friendly : Claude (Code, Desktop) doit pouvoir piloter gamp facilement.
+- Ouvert : un utilisateur doit pouvoir ajouter ce qui n'est pas prévu (directive php.ini, module Apache, composant).
+- Usage dev, sans exclure la prod.
+
+## Décisions validées
+
+| Sujet | Décision |
+|---|---|
+| Langage | PowerShell 7 ; `gamp.cmd` installe pwsh via winget s'il manque puis se relance |
+| Structure | `gamp.cmd` à la racine, code dans `bin/gamp/` |
+| Config | `gamp.ini`, sections imbriquées `[a.b]` (le point n'imbrique que les sections, les clés restent littérales : `date.timezone`) ; complet et commenté comme php.ini ; listes séparées par des virgules |
+| Admin | élévation une seule fois ; détection via `[Security.Principal.WindowsBuiltInRole]::Administrator` (jamais un nom de groupe traduit) |
+| Versions | jamais figées : dernière version, ou branche (`2.4`, `8.2`), ou version précise si l'utilisateur le veut |
+| MariaDB | optionnel (pas imposé) ; par défaut dernière LTS (pas la rolling) |
+| Téléchargements | automatiques ; sinon mode guidé (ouvre la page, surveille un dossier ou attend une validation) |
+| Zip | sans binaires Apache/PHP/MariaDB, tout est téléchargé à l'installation |
+| Fichiers | séparation fichiers gamp (écrasés) / générés (régénérés) / utilisateur (jamais dans le zip) |
+| Conf Apache | sortie de `Apache24/` : binaires remplaçables, conf générée + conf utilisateur à part |
+| Migration | depuis les anciens `.bat` et entre versions de gamp : migrations numérotées, rejouables, lancées au premier démarrage après mise à jour |
+| MCP | `gamp mcp` ; outils par domaine, lecture et écriture séparées (`php_get` / `php_set`…) ; `doctor` pour dépanner ; SQL MariaDB (lecture garantie côté serveur, écriture dans un outil distinct) |
+| Registre | CLI, menu, MCP et aide générés depuis un seul registre de commandes |
+| PHP dans Apache | **mod_fcgid uniquement** (pas de mod_php, pas de cohabitation) : une version de PHP par site |
+| Build PHP | **NTS** (adapté à FastCGI) ; PHP 5.x secondaire (dernier projet 5.6 en cours de migration) |
+| Repo | GitHub **public** |
+| CI | GitHub Actions sur runner Windows (admin) : Pester, tests d'intégration (service, fcgid, mise à jour par dézippage), release du zip sur tag ; `.githooks/post-merge` remplacé (ou gardé pour des tests locaux) |
+| Sites | catch-all `<dossier>.localhost` + `[sites.<dossier>]` dans `gamp.ini` + détection automatique d'un sous-dossier `public/` |
+| Redis | **non proposé** (pas de build Windows officiel, pas indispensable) |
+| Mailpit | `gamp mailpit` au premier plan (fenêtre ouverte tant qu'on l'utilise, Ctrl+C pour arrêter), pas de service Windows ; PHP en SMTP `localhost:1025` |
+| Nommage | `gamp self-update` (gamp lui-même, depuis les releases GitHub) ; `gamp upgrade [composant]` (Apache, PHP, MariaDB) |
+| Dossiers par branche | `<composant>-<branche>` partout (`apache-2.4`, `php-8.6`, `mariadb-11.8`, `postgresql-17`) ; les `php8.x` existants sont renommés par la migration ; mise à jour de correctif sur place sans toucher à ce qui appartient à l'utilisateur (`php.ini`, `my.ini`, données) |
+| Bases de données | données dans le dossier de branche (`mariadb-11.8/data`) ; plusieurs branches installées possibles mais **une seule active à la fois** (même port, `gamp mariadb use <branche>`) ; plusieurs en parallèle = YAGNI |
+| Changement de branche | nouvelle branche installée à côté ; migration des données **optionnelle** (copie du dossier `data` vers la nouvelle branche puis `mariadb-upgrade`, après un arrêt propre ; repli par sauvegarde/restauration si échec) ; **l'ancien dossier n'est jamais supprimé automatiquement** (un vieux projet peut en avoir besoin) ; installer une branche plus ancienne = installation vierge, aucune migration |
+| PostgreSQL | composant optionnel géré comme MariaDB (zip officiel EDB sans installateur, `initdb`, service via `pg_ctl register`, `pg_dump`) |
+| Composants étrangers | gamp ne touche jamais un composant qu'il n'a pas installé (ex. PostgreSQL installé par l'installateur EDB chez les collègues) ; `doctor` signale un conflit de port ; import optionnel et explicite (`gamp postgresql import`, sauvegarde de l'ancien puis restauration, désinstallation de l'ancien laissée à l'utilisateur) : Willy le fera pour son poste |
+| Sauvegarde | `gamp backup` / `gamp restore` officialisent `dumps/` (un fichier par base + utilisateurs et droits, cohérent) ; Kopia appelle `gamp backup` directement ; option du type `--max-age 24h` |
+| HTTPS | sans dépendance (PowerShell natif) ; CA ajoutée à `LocalMachine\Root` pendant l'installation (admin, sans fenêtre de confirmation, tous les utilisateurs) ; certificat avec les sites en SAN ; CA ajoutée aussi au `cacert.pem` de PHP |
+| Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
+
+## Recommandations en attente de validation
+
+Aucune pour l'instant.
+
+## Résultats de tests (2026-12-09, hors `C:\gamp`, en lecture seule)
+
+- **UAC depuis Claude Code** : la fenêtre UAC s'affiche sur l'écran de l'utilisateur ; `Start-Process -Verb RunAs -Wait` attend le clic ; le résultat revient via un fichier. Un processus élevé ne renvoie pas sa sortie : il faut un relais (résultat JSON UTF-8 dans un fichier).
+- **`IsInRole('Administrators')`** renvoie faux sur un Windows français : utiliser l'énumération.
+- **LoadFile** (mod_php sans PATH) : sans LoadFile, curl, intl, openssl, pdo_pgsql, pdo_sqlite et sodium échouent ; avec un LoadFile par DLL de la racine PHP, tout charge. Devenu inutile si fcgid est retenu.
+- **mod_fcgid 2.3.10** (Apache Lounge VS18) : un Apache, trois vhosts, PHP 7.4.33 / 8.2 / 8.6 en parallèle, un `php.ini` par vhost via `PHPRC`, Xdebug OK, aucun PATH nécessaire. 1re requête ~1,5 s (démarrage de php-cgi), puis 30 requêtes parallèles en 145 ms.
+- **Orphelins php-cgi** : seulement si httpd est tué brutalement. Un arrêt du service (y compris à l'extinction du PC) les arrête. `doctor` devra détecter et nettoyer les orphelins après un crash.
+- **Téléchargements automatisables** :
+  - Apache : page `https://www.apachelounge.com/download/`, lien `httpd-2.4.x-…-Win64-VSxx.zip` (le `VSxx` change : le lire sur la page), SHA1 dans le `.txt` ; mod_fcgid aussi dans `/download/VSxx/modules/`.
+  - MariaDB : API `https://downloads.mariadb.org/rest-api/mariadb/` (branches, statut LTS/Stable/RC, fin de support) puis `/<branche>/latest/` (zip `winx64` + SHA256).
+  - VC Redist : `https://aka.ms/vc14/vc_redist.x64.exe` (à revérifier, `aka.ms/vs/17/…` pointe vers un autre fichier).
+  - PHP : index `downloads.php.net/~windows/releases/` (déjà utilisé par `php-download-version.bat`).
+- **PhpManager 1.36.2** : `Install-PhpExtension` exige un `php.ini` avec `extension_dir` valide.
+- **HTTPS sans dépendance** (PowerShell 7 natif, Apache de `C:\gamp` sur 127.0.0.1:8443, tout nettoyé ensuite) :
+  - CA créée par `New-SelfSignedCertificate` (sans admin), certificat de site signé par elle avec les sites en SAN, export PEM natif (`ExportCertificatePem`, clé CNG réimportée en mémoire pour `ExportPkcs8PrivateKeyPem`).
+  - Ajout à `CurrentUser\Root` : sans admin mais **fenêtre de confirmation Windows** (à l'ajout et au retrait) ; le retrait via `Remove-Item Cert:\…` échoue (« interface utilisateur non autorisée »), passer par `X509Store` ; Windows recopie la CA dans `CurrentUser\CA`, à nettoyer aussi.
+  - .NET valide la chaîne ; un nom hors SAN est bien refusé (`SEC_E_WRONG_PRINCIPAL`).
+  - `curl.exe` de Windows (Schannel) refuse faute de liste de révocation (`CRYPT_E_NO_REVOCATION_CHECK`) : normal pour une CA locale, contournable par `--ssl-revoke-best-effort` ; les navigateurs ne bloquent pas sur ce point (à confirmer en vrai).
+  - Firefox (>= 120) fait confiance par défaut aux racines ajoutées au magasin Windows (notes de version) ; **testé : Firefox 161, Edge/Chrome et le navigateur intégré de VS Code acceptent le certificat (CA dans `LocalMachine\Root`), un nom hors SAN affiche bien une erreur de certificat**.
+- **PostgreSQL** : EDB publie des zips sans installateur avec SHA256 (`get.enterprisedb.com/postgresql/postgresql-<version>-windows-x64-binaries.zip`, vu pour 15 à 19).
+- **MariaDB** (doc officielle) : sauter des versions majeures lors d'une mise à jour sur place est supporté pour un serveur seul (avec `mariadb-upgrade`) ; revenir en arrière n'est pas supporté (format sur disque, tables système).
+
+## État de l'existant
+
+- Repo (Google Drive) = dossier de dev, on peut tout casser. **Ne jamais écrire dans `C:\gamp`** (installation réelle quotidienne, pas un repo git, scripts plus anciens que le repo).
+- `C:\gamp` contient aussi `bin/apache/apache-ca-install.ps1` (certificat auto-signé `localhost` dans `LocalMachine\Root`) et `conf.d/20-https.conf` : à reprendre dans la refonte.
+- `C:\gamp\dumps` et `C:\gamp\scripts` : sauvegarde perso de Willy, **hors périmètre mais à ne pas casser**. `scripts/kopia-before-gamp.ps1` (action avant snapshot Kopia) lance `backup-databases.ps1`, qui écrit un `.sql` par base dans `dumps/mariadb/`. Dépendances sur gamp :
+  - client cherché par `C:\gamp\bin\mariadb\mariadb-*\bin` (le dernier par ordre alphabétique) ;
+  - service testé sous le nom `MySQL` (s'il change, le dump est sauté avec un simple WARN : sauvegarde perdue en silence) ;
+  - connexion `127.0.0.1`, port par défaut, identifiants dans `%APPDATA%\MariaDB\my.cnf`.
+- Service MariaDB actuel : `MySQL`, binaire `bin\mariadb\mariadb-10.11\bin\mysqld.exe`, **données dans `bin\mariadb\mariadb-10.11\data`** (dans le dossier de version). Un `mariadb-11.8.6-winx64` est aussi présent (c'est lui dans le PATH et celui que prend le script de sauvegarde).
+- Autre service sur le poste : `postgresql-x64-17` (hors gamp).
+- `www/` contient des dossiers avec points et tirets (`bayeuxshuttle.com-api`, `equine-quest.com`) et des fichiers (`.code-workspace`, `index.php`).
+- Bug actuel : le zip contient `Apache24/conf/extra/conf.d/00-php-version.conf`, une mise à jour par dézippage réinitialise la version PHP.
+- `dist/gamp.zip` est généré par `.githooks/post-merge` après un merge dans `main` (`git archive`).
+
+## Conception
+
+### Fichiers
+
+| Catégorie | Exemples | Dans le zip | À la mise à jour |
+|---|---|---|---|
+| gamp | `gamp.cmd`, `bin/gamp/**`, `bin/gamp/gamp.ini.dist` | oui | écrasés |
+| générés | `bin/apache/conf/httpd.conf`, `bin/apache/conf/gamp/*.conf`, `php.ini` des versions | non | régénérés depuis `gamp.ini` |
+| utilisateur | `gamp.ini`, `bin/apache/conf/user/*.conf`, `bin/apache/vhosts/*.conf`, `www/`, données MariaDB | jamais | intacts |
+
+```
+gamp.cmd  gamp.ini  README.md  AGENTS.md
+bin/gamp/                      code, modèles, gamp.ini.dist, migrations, composants
+bin/apache/Apache24/           binaires seuls (Apache lancé avec -f)
+bin/apache/conf/               httpd.conf + gamp/ (généré) + user/ (utilisateur)
+bin/apache/vhosts/             vhosts explicites (utilisateur)
+bin/php/php-<branche>/         une branche par dossier ; bin/php/cacert.pem partagé
+bin/mariadb/ …                 optionnel
+www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
+```
+
+### gamp.ini
+
+- Référence complète et commentée livrée dans `bin/gamp/gamp.ini.dist`.
+- `gamp.ini` créé au premier lancement ; après mise à jour, les nouvelles options y sont ajoutées en commentaire sans toucher aux valeurs.
+- Option absente = valeur par défaut.
+- Ouverture : `[php.ini]` accepte n'importe quelle directive (recopiée telle quelle) ; listes de modules Apache et d'extensions PHP ouvertes ; directives Apache libres dans `conf/user/`.
+
+### Composants
+
+- Apache (obligatoire), PHP, MariaDB, Mailpit… : chacun optionnel, dans `bin/gamp/components/<nom>/`, ajoute ses commandes au registre.
+- L'assistant d'installation demande quels composants installer.
+
+### Sites
+
+- Catch-all : `www/<dossier>` accessible en `http(s)://<dossier>.localhost` sans aucune config (`mod_vhost_alias`, `VirtualDocumentRoot ".../www/%-2+"`, `ServerAlias *.localhost`).
+  - `www/site1` → `site1.localhost` ; `www/www.mondomaine.com` → `www.mondomaine.com.localhost`.
+  - `*.localhost` pointe vers 127.0.0.1 dans les navigateurs sans toucher au fichier hosts.
+- `http://localhost/<dossier>/` continue de marcher (DocumentRoot `www/`).
+- Réglages par site dans `gamp.ini` (`[sites.<dossier>]` : version PHP, sous-dossier public…) : gamp génère un bloc dédié prioritaire sur le catch-all.
+- Commandes `gamp site list|add|set|remove`, aussi dans le menu et le MCP.
+- Domaine sans `.localhost` (style prod) : vhost explicite + fichier hosts (admin).
+
+### HTTPS local
+
+- CA locale gamp créée une fois et ajoutée au magasin de confiance Windows (comme `symfony serve` ou mkcert).
+- Certificats signés par cette CA, avec la liste des sites en SAN, régénérés quand un site apparaît (les wildcards `*.localhost` sont refusés par les navigateurs).
+- Reprend et remplace `apache-ca-install.ps1`.
+
+### Mise à jour, migration, distribution
+
+- Fichier d'état avec la version de gamp ; migrations en attente exécutées au premier lancement.
+- Migration 0001 : version PHP active → `gamp.ini`, conf Apache déplacée, passage à fcgid, PATH machine nettoyé, service mis à jour (`-f`, droits utilisateur), anciens `.bat` supprimés.
+- Le zip exclut les fichiers de dev (`export-ignore`) ; un test dézippe le zip sur une fausse installation.
+
+### Services et droits
+
+- À l'installation (admin) : droits de démarrage/arrêt des services donnés à l'utilisateur (`sc sdset`) → usage quotidien sans UAC.
+- PATH utilisateur (pas machine) pour `php`, `mariadb` en terminal.
+- Arrêt propre (service ou `httpd -k shutdown`) ; l'extinction du PC arrête les services proprement.
+
+### AI friendly
+
+- Commandes non interactives, `--json` partout, codes de sortie fixes, erreurs sur stderr, `help --json`, commandes rejouables, `--dry-run` pour le destructif.
+- Commande nécessitant l'admin sans élévation possible : échec immédiat avec code dédié.
+- `AGENTS.md` à la racine.
+
+### Règles de non-régression
+
+- Ne jamais supprimer un fichier ou dossier inconnu : le nettoyage (migrations, mises à jour) ne touche que les fichiers listés comme appartenant à gamp.
+- Changer un nom de service, un chemin de binaire ou de données = migration explicite, annoncée, avec sauvegarde préalable pour les données.
+
+## Questions ouvertes
+
+1. À tester pendant l'implémentation : arrêt du service Apache avec fcgid ; fcgid avec PHP 5.x (secondaire).
+
+## Plan (après validation)
+
+1. Socle : `gamp.cmd`, `bin/gamp/gamp.ps1`, registre, sortie texte/JSON, codes de sortie, `gamp.ini` (+ `.dist`), relais d'élévation, Pester, CI GitHub.
+2. Téléchargements : résolution de la dernière version, checksum, mode guidé.
+3. Apache : installation, service avec droits utilisateur, conf générée, fcgid, `httpd -t` avant redémarrage.
+4. PHP : list, install (NTS), use (défaut), ini, extensions, cacert.
+5. Sites et HTTPS.
+6. MariaDB (optionnel) : installation, service, SQL, `gamp backup` / `restore`, `gamp upgrade mariadb`.
+7. Composant Mailpit (commande au premier plan, PHP configuré en SMTP `localhost:1025`).
+8. Commandes globales : `install` guidé, `start`/`stop`/`status`, `doctor`, `log`.
+9. Interfaces : menu console, `gamp mcp`, puis WPF.
+10. Migration 0001, `gamp self-update`, test de mise à jour par dézippage, release.
