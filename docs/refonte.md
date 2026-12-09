@@ -166,6 +166,11 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 
 1. À tester pendant l'implémentation : arrêt du service Apache avec fcgid ; fcgid avec PHP 5.x (secondaire).
 
+## Avancement
+
+- **Étape 1 (socle)** : branche `feature/gamp-core`, en relecture. `gamp.cmd` (installe pwsh via winget s'il manque), `bin/gamp/` (registre, CLI, sortie texte/JSON, codes de sortie, `gamp.ini` + `gamp.ini.dist`, relais d'élévation), commandes `help`, `version`, `config path|get|set|sync`, `admin check` ; 42 tests Pester ; CI GitHub Actions ; `AGENTS.md`.
+  - Choix faits en cours de route : JSON en ASCII (accents échappés) pour être lisible quelle que soit la console ; `--no-elevate` pour échouer (code 3) au lieu d'afficher l'UAC ; une section se désigne comme dans le fichier (`sites."www.exemple.com"`) et la clé à part (`gamp config set <section> <cle> <valeur>`) ; sections ouvertes sans avertissement : `[php.ini]` et `[sites.*]` ; `export-ignore` sur `tests/`, `docs/`, `.github/`, `.githooks/`.
+
 ## Plan (après validation)
 
 1. Socle : `gamp.cmd`, `bin/gamp/gamp.ps1`, registre, sortie texte/JSON, codes de sortie, `gamp.ini` (+ `.dist`), relais d'élévation, Pester, CI GitHub.

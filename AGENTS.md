@@ -1,0 +1,39 @@
+# gamp pour les agents (Claude, scripts)
+
+gamp gère Apache, PHP et les bases de données sur ce poste Windows. Pilote-le par sa ligne de commande, jamais en éditant ses fichiers générés.
+
+## Appeler gamp
+
+```
+gamp.cmd <commande> [arguments] --json
+```
+
+- `gamp.cmd help --json` : liste complète des commandes, de leurs paramètres, et pour chacune `readOnly` (sans effet) et `requiresAdmin`.
+- `gamp.cmd help <commande>` : usage et exemples d'une commande.
+- Toujours passer `--json` : la sortie est une enveloppe stable, en ASCII (caractères accentués échappés) :
+
+```json
+{ "ok": true, "command": "config get", "data": { }, "warnings": [], "error": null }
+```
+
+En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stable), `message` et `details`.
+
+## Codes de sortie
+
+| Code | Sens |
+|---|---|
+| 0 | succès |
+| 1 | erreur (dont configuration invalide) |
+| 2 | utilisation incorrecte (commande, option ou argument) |
+| 3 | droits administrateur requis ou refusés |
+| 4 | introuvable |
+
+## Droits administrateur
+
+Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s'affiche sur l'écran de l'utilisateur, qui doit l'accepter ; la sortie revient normalement. Ajouter `--no-elevate` pour échouer immédiatement (code 3) au lieu d'afficher la fenêtre, par exemple si personne n'est devant l'écran.
+
+## Configuration
+
+- `gamp.ini` (racine) : réglages de l'utilisateur. Lire et écrire avec `gamp config get` / `gamp config set <section> <cle> <valeur>`, qui conservent les commentaires.
+- `bin/gamp/gamp.ini.dist` : référence documentée de toutes les options et de leurs valeurs par défaut. Ne pas la modifier : elle est remplacée à chaque mise à jour.
+- Une section dont le nom contient des points s'écrit entre guillemets : `gamp config set 'sites."www.exemple.com"' php 8.2`.

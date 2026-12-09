@@ -1,3 +1,11 @@
+## gamp.cmd (refonte en cours)
+
+`gamp.cmd` à la racine remplacera progressivement les scripts `.bat` ci-dessous (voir `docs/refonte.md`). Il demande PowerShell 7 et propose de l'installer avec winget s'il manque.
+
+- `gamp.cmd help` : liste des commandes
+- `gamp.cmd config get` / `gamp.cmd config set <section> <cle> <valeur>` : configuration (`gamp.ini`, documentée dans `bin/gamp/gamp.ini.dist`)
+- `--json` sur toute commande : sortie structurée pour les scripts et les agents (voir `AGENTS.md`)
+
 ## Prérequis
 
 lancer `Ninite VC Redist x64 2015 Installer.exe` (dans `bin/`)

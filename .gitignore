@@ -3,3 +3,6 @@ logs/*
 !logs/.gitkeep
 tmp/*
 !tmp/.gitkeep
+
+# Configuration propre à chaque installation
+/gamp.ini
