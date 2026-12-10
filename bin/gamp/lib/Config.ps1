@@ -78,3 +78,32 @@ function ConvertTo-GampList {
     param([string] $Value)
     , @($Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 }
+
+# Valeur effective d'une option ({root} et {branch} remplacés) ; Default si absente ou vide.
+function Get-GampSetting {
+    param([Parameter(Mandatory)][string[]] $Section, [Parameter(Mandatory)][string] $Key, $Default = $null, [string] $Branch, $Config)
+    if (-not $Config) { $Config = Get-GampConfig }
+    $node = Get-GampConfigNode $Config $Section
+    if ($node -isnot [System.Collections.IDictionary] -or -not $node.Contains($Key) -or $node[$Key] -is [System.Collections.IDictionary] -or "$($node[$Key])" -eq '') {
+        return $Default
+    }
+    Expand-GampPlaceholder ([string] $node[$Key]) -Branch $Branch
+}
+
+function Expand-GampPlaceholder {
+    param([string] $Value, [string] $Branch)
+    $v = $Value.Replace('{root}', (ConvertTo-GampSlashPath (Get-GampPath).Root))
+    if ($Branch) { $v = $v.Replace('{branch}', $Branch) }
+    $v
+}
+
+# Entier positif d'une option, avec une erreur de configuration claire sinon.
+function Get-GampIntSetting {
+    param([Parameter(Mandatory)][string[]] $Section, [Parameter(Mandatory)][string] $Key, [Parameter(Mandatory)][int] $Default, $Config)
+    $v = Get-GampSetting $Section $Key $Default -Config $Config
+    $n = 0
+    if (-not [int]::TryParse([string] $v, [ref] $n) -or $n -le 0) {
+        throw (New-GampError config_invalid "[$($Section -join '.')] $Key doit être un nombre entier positif (valeur : '$v').")
+    }
+    $n
+}

@@ -20,10 +20,21 @@ jobs:
           $c = New-PesterConfiguration
           $c.Run.Path = 'tests'
           $c.Run.Exit = $true
-          $c.Filter.ExcludeTag = 'Online'
+          $c.Filter.ExcludeTag = 'Online', 'Integration'
           $c.Output.Verbosity = 'Detailed'
           $c.TestResult.Enabled = $true
           $c.TestResult.OutputPath = 'test-results.xml'
+          Invoke-Pester -Configuration $c
+
+      # Installation réelle (Apache...) : téléchargement, démarrage, service Windows (runner administrateur)
+      - name: Intégration
+        shell: pwsh
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests'
+          $c.Run.Exit = $true
+          $c.Filter.Tag = 'Integration'
+          $c.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $c
 
       # Sources de téléchargement réelles : signale qu'un site a changé, sans bloquer la CI

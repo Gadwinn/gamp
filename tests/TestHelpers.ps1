@@ -13,8 +13,11 @@ function Get-GampLibFile {
 }
 
 # Copie gamp dans un dossier temporaire (racine jetable) et renvoie son chemin.
+# WithSpace : chemin avec un espace, pour vérifier les guillemets dans les fichiers générés.
 function New-GampTestRoot {
-    $root = Join-Path ([IO.Path]::GetTempPath()) "gamp-test-$([guid]::NewGuid().ToString('N'))"
+    param([switch] $WithSpace)
+    $name = if ($WithSpace) { 'gamp test ' } else { 'gamp-test-' }
+    $root = Join-Path ([IO.Path]::GetTempPath()) "$name$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory -Path "$root\bin" | Out-Null
     Copy-Item -Recurse -LiteralPath (Join-Path $script:RepoRoot 'bin\gamp') -Destination "$root\bin\gamp"
     Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'gamp.cmd') -Destination $root

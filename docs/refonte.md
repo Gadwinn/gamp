@@ -49,7 +49,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | Sauvegarde | `gamp backup` / `gamp restore` officialisent `dumps/` (un fichier par base + utilisateurs et droits, cohérent) ; Kopia appelle `gamp backup` directement ; option du type `--max-age 24h` |
 | HTTPS | sans dépendance (PowerShell natif) ; CA ajoutée à `LocalMachine\Root` pendant l'installation (admin, sans fenêtre de confirmation, tous les utilisateurs) ; certificat avec les sites en SAN ; CA ajoutée aussi au `cacert.pem` de PHP |
 | Réglages MariaDB | section ouverte `[mariadb.ini]` dans `gamp.ini` (comme `[php.ini]`), recopiée dans `my.ini` ; défauts dev : `innodb_buffer_pool_size` relevé, `innodb_flush_log_at_trx_commit = 2` ; pas de `skip-name-resolve` (gain nul en local, casse les comptes `@localhost`) |
-| Xdebug | `xdebug.mode = debug` + `xdebug.start_with_request = trigger` par défaut (débogage à la demande, presque sans coût sinon) ; couverture PHPUnit via `XDEBUG_MODE=coverage` (ou PCOV) ; jamais `develop` ni `coverage` permanent (constat 2026-12-10 : 8.6 en `develop` par défaut dans `C:\gamp`, lent, traces énormes dans les logs ; corrigé à la main le 2026-12-10, sauvegarde `php.ini.bak-20261210`) |
+| Xdebug | `xdebug.mode = debug` + `xdebug.start_with_request = trigger` par défaut (débogage à la demande, presque sans coût sinon) ; couverture PHPUnit via `php -d xdebug.mode=coverage vendor/bin/phpunit` (usage de Willy) ou `XDEBUG_MODE=coverage` (ou PCOV) ; jamais `develop` ni `coverage` permanent (constat 2026-12-10 : 8.6 en `develop` par défaut dans `C:\gamp`, lent, traces énormes dans les logs ; corrigé à la main le 2026-12-10, sauvegarde `php.ini.bak-20261210`) |
 | Branche git | toute la refonte sur `feature/gamp-core` jusqu'au bout ; nettoyage des anciens `.bat` à la fin (migration 0001) |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
@@ -106,7 +106,7 @@ Aucune pour l'instant.
 ```
 gamp.cmd  gamp.ini  README.md  AGENTS.md
 bin/gamp/                      code, modèles, gamp.ini.dist, migrations, composants
-bin/apache/Apache24/           binaires seuls (Apache lancé avec -f)
+bin/apache/apache-2.4/         binaires seuls (Apache lancé avec -f), contenu de Apache24/ du zip + mod_fcgid.so
 bin/apache/conf/               httpd.conf + gamp/ (généré) + user/ (utilisateur)
 bin/apache/vhosts/             vhosts explicites (utilisateur)
 bin/php/php-<branche>/         une branche par dossier ; bin/php/cacert.pem partagé
@@ -173,10 +173,10 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 
 ## Avancement
 
-- **Étape 1 (socle)** : branche `feature/gamp-core`, en relecture. `gamp.cmd` (installe pwsh via winget s'il manque), `bin/gamp/` (registre, CLI, sortie texte/JSON, codes de sortie, `gamp.ini` + `gamp.ini.dist`, relais d'élévation), commandes `help`, `version`, `config path|get|set|sync`, `admin check` ; 42 tests Pester ; CI GitHub Actions ; `AGENTS.md`.
+- **Étape 1 (socle)** : fait. `gamp.cmd` (installe pwsh via winget s'il manque), `bin/gamp/` (registre, CLI, sortie texte/JSON, codes de sortie, `gamp.ini` + `gamp.ini.dist`, relais d'élévation), commandes `help`, `version`, `config path|get|set|sync`, `admin check` ; 42 tests Pester ; CI GitHub Actions ; `AGENTS.md`.
   - Choix faits en cours de route : JSON en ASCII (accents échappés) pour être lisible quelle que soit la console ; `--no-elevate` pour échouer (code 3) au lieu d'afficher l'UAC ; une section se désigne comme dans le fichier (`sites."www.exemple.com"`) et la clé à part (`gamp config set <section> <cle> <valeur>`) ; sections ouvertes sans avertissement : `[php.ini]` et `[sites.*]` ; `export-ignore` sur `tests/`, `docs/`, `.github/`, `.githooks/`.
 
-- **Étape 2 (téléchargements)** : en relecture. Sources déclarées par composant (`bin/gamp/components/<nom>/source.ps1`) : `php`, `apache`, `mod_fcgid`, `mariadb`, `postgresql`, `mailpit`, `vcredist` ; commandes `download list [composant]` et `download get <composant> [version]` ; cache `tmp/downloads/` ; tests hors ligne + tests `Online` (CI, non bloquants).
+- **Étape 2 (téléchargements)** : fait. Sources déclarées par composant (`bin/gamp/components/<nom>/source.ps1`) : `php`, `apache`, `mod_fcgid`, `mariadb`, `postgresql`, `mailpit`, `vcredist` ; commandes `download list [composant]` et `download get <composant> [version]` ; cache `tmp/downloads/` ; tests hors ligne + tests `Online` (CI, non bloquants).
   - Faits constatés (2026-12-09) :
     - Apache Lounge redirige l'user-agent de PowerShell vers `http://localhost/` : gamp envoie le sien (`gamp/<version>`). Seule la dernière version d'Apache est en ligne ; pas de `.txt` de sommes pour les modules (mod_fcgid vérifié par HTTPS seulement).
     - PHP : `releases.json` (dernière version de chaque branche, SHA256, clé `nts-vs18-x64` pour 8.6) ; `archives/` sans somme ; état des branches via `php.net/releases/states.php`.
@@ -184,6 +184,14 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
     - PostgreSQL EDB : plusieurs builds par version (`17.12-1` à `-3`), on prend le plus haut ; `.sha256` absent pour les anciennes versions.
     - Mailpit : SHA256 dans le champ `digest` de l'API GitHub ; zip au nom fixe, renommé `mailpit-<version>-…` dans le cache.
   - Mode guidé : en console, si le téléchargement échoue, gamp ouvre la page et surveille `tmp/downloads/` et le dossier Téléchargements (copie, ne déplace pas) ; hors console (`--json`), erreur `download_failed` avec la page, le nom du fichier et le dossier où le déposer. Limite : si la page de versions elle-même est inaccessible ou a changé de format (`source_invalid`), pas de mode guidé, l'erreur donne la page.
+- **Étape 3 (Apache + fcgid)** : fait (testé à la main le 2026-12-10 : service créé et supprimé avec UAC, start/stop/restart/status sans UAC, `apache run`).
+  - Commandes : `apache status|install|config|test|start|stop|restart|run`, `apache service install|remove` (admin), `vcredist status|install` (admin).
+  - Installation : préparée à côté (`.apache-2.4.new`), Apache en place arrêté le temps de l'échange, ancien dossier mis de côté puis supprimé, retour arrière si la configuration est refusée ; `gamp-component.json` marque le dossier comme appartenant à gamp (un dossier sans ce fichier n'est jamais touché). Runtime Visual C++ manquant détecté au lancement de `httpd -v` (erreur `vcredist_required`).
+  - Configuration : `bin/apache/conf/httpd.conf` généré, testé par `httpd -t` dans un dossier de préparation avant d'être mis en place ; inclut `conf/gamp/*.conf` (généré, étapes suivantes), `conf/user/*.conf` et `vhosts/*.conf` (utilisateur). Nouvelles options `[apache] allow` (local et/ou IP, reprend le `Require ip 192.168.0.0/16` de l'existant ; `local` seul = écoute sur 127.0.0.1 et ::1 uniquement, sans alerte du pare-feu Windows, constatée au premier test) et `[apache] service` (défaut `gamp-apache`).
+  - Journaux : `logs/apache-error.log` et `logs/apache-access.log` par `rotatelogs` (15 × 5 Mo), lancé sans shell (`||`) pour supporter un chemin avec espaces (testé).
+  - Service : `httpd -k install -n <service> -f <conf>` puis droits démarrer/arrêter donnés aux utilisateurs connectés (`IU`, `sc sdset`) : start/stop/restart sans UAC. Un service qui ne pointe pas vers cet Apache n'est jamais touché.
+  - Tests : unitaires + tag `Integration` (installation réelle, `apache run`, service si administrateur : testé seulement en CI).
+  - Limite connue : Ctrl+C dans `apache run` laisse `cmd.exe` demander « Terminer le programme de commandes (O/N) ? » (vient de `gamp.cmd`) ; Apache est déjà arrêté, les deux réponses sont sans effet. À revoir avec le lanceur (étape menu).
 
 ## Plan (après validation)
 

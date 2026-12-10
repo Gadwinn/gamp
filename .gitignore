@@ -6,3 +6,11 @@ tmp/*
 
 # Configuration propre à chaque installation
 /gamp.ini
+
+# Installés ou générés par gamp, ou propres à l'utilisateur
+/bin/apache/apache-*/
+/bin/apache/.apache-*
+/bin/apache/conf/
+/bin/apache/vhosts/
+/www/*
+!/www/index.php
