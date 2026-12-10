@@ -79,8 +79,9 @@ Register-GampCommand -Name 'config set' `
         # Le fichier doit rester lisible : on vérifie avant d'écrire
         [void] (ConvertFrom-GampIni $lines.ToArray())
         Write-GampTextLine $ctx.Paths.UserIni $lines.ToArray()
-        # Sections ouvertes : toute directive php.ini et tout site sont attendus, pas d'avertissement
-        $open = ($segments[0] -eq 'sites') -or (($segments -join '.') -eq 'php.ini')
+        # Sections ouvertes : toute directive php.ini (commune ou d'une branche) et tout site sont attendus, pas d'avertissement
+        $open = ($segments[0] -eq 'sites') -or ($segments.Count -ge 2 -and $segments[0] -eq 'php' -and $segments[1] -eq 'ini') -or
+            ($segments.Count -eq 3 -and $segments[0] -eq 'php' -and $segments[1] -eq 'extensions')
         $defaults = Get-GampConfigNode (Get-GampDefaultConfig) $segments
         if (-not $open -and -not ($defaults -is [System.Collections.IDictionary] -and $defaults.Contains($p.key))) {
             Add-GampWarning "[$(Format-GampIniSectionName $segments)] $($p.key) n'existe pas dans la référence : option ajoutée telle quelle."

@@ -12,6 +12,15 @@ $script:GampApacheBaseModules = @(
     'authz_user', 'autoindex', 'dir', 'env', 'fcgid', 'filter', 'headers', 'log_config', 'mime', 'reqtimeout', 'setenvif', 'version'
 )
 
+# Fragments de configuration générés par les autres composants (PHP, sites...) : écrits dans conf/gamp/<nom>.conf.
+# Generate reçoit (Paths, Settings) et renvoie le texte du fragment, ou $null pour ne rien écrire.
+$script:GampApacheFragments = [ordered]@{}
+
+function Register-GampApacheFragment {
+    param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][scriptblock] $Generate)
+    $script:GampApacheFragments[$Name] = $Generate
+}
+
 function Get-GampApachePath {
     param([string] $Branch = '2.4')
     $root = (Get-GampPath).Root
@@ -140,7 +149,23 @@ function New-GampApacheConfig {
         "IncludeOptional $(& $q (Join-Path $Paths.UserConfDir '*.conf'))"
         "IncludeOptional $(& $q (Join-Path $Paths.VhostsDir '*.conf'))"
     )
-    [ordered]@{ 'httpd.conf' = (($lines | ForEach-Object { $_ }) -join "`r`n") + "`r`n" }
+    $files = [ordered]@{ 'httpd.conf' = (($lines | ForEach-Object { $_ }) -join "`r`n") + "`r`n" }
+    foreach ($name in $script:GampApacheFragments.Keys) {
+        $text = & $script:GampApacheFragments[$name] $Paths $Settings
+        if ($text) { $files["gamp\$name.conf"] = (($text -split "`r?`n") -join "`r`n").TrimEnd() + "`r`n" }
+    }
+    $files
+}
+
+# Écrit les fichiers générés dans ConfDir ; les .conf de gamp/ qui ne sont plus générés sont supprimés (dossier de gamp).
+function Write-GampApacheConfigFile {
+    param([Parameter(Mandatory)][System.Collections.IDictionary] $Files, [Parameter(Mandatory)][string] $ConfDir)
+    $gampDir = Join-Path $ConfDir 'gamp'
+    if (-not (Test-Path -LiteralPath $gampDir)) { New-Item -ItemType Directory -Path $gampDir -Force | Out-Null }
+    foreach ($k in $Files.Keys) { [IO.File]::WriteAllText((Join-Path $ConfDir $k), $Files[$k], [Text.UTF8Encoding]::new($false)) }
+    foreach ($f in Get-ChildItem -LiteralPath $gampDir -Filter '*.conf' -File) {
+        if (-not $Files.Contains("gamp\$($f.Name)")) { Remove-Item -LiteralPath $f.FullName -Force }
+    }
 }
 
 function Test-GampApacheConfigFile {
@@ -163,8 +188,7 @@ function Update-GampApacheConfig {
     if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     New-Item -ItemType Directory -Path (Join-Path $staging 'gamp') -Force | Out-Null
     try {
-        $files = New-GampApacheConfig $Paths $settings $modules (Join-Path $staging 'gamp')
-        foreach ($k in $files.Keys) { [IO.File]::WriteAllText((Join-Path $staging $k), $files[$k], [Text.UTF8Encoding]::new($false)) }
+        Write-GampApacheConfigFile (New-GampApacheConfig $Paths $settings $modules (Join-Path $staging 'gamp')) $staging
         $test = Test-GampApacheConfigFile $Paths (Join-Path $staging 'httpd.conf')
         if (-not $test.Ok) {
             throw (New-GampError config_invalid "Configuration Apache refusée par httpd -t, rien n'a été modifié : $($test.Output)" ([ordered]@{ output = $test.Output }))
@@ -172,8 +196,7 @@ function Update-GampApacheConfig {
     } finally {
         Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
     }
-    $files = New-GampApacheConfig $Paths $settings $modules $Paths.GampConfDir
-    foreach ($k in $files.Keys) { [IO.File]::WriteAllText((Join-Path $Paths.ConfDir $k), $files[$k], [Text.UTF8Encoding]::new($false)) }
+    Write-GampApacheConfigFile (New-GampApacheConfig $Paths $settings $modules $Paths.GampConfDir) $Paths.ConfDir
     [ordered]@{ conf = $Paths.Conf; modules = $modules; port = $settings.HttpPort; test = $test.Output }
 }
 
@@ -316,4 +339,38 @@ function Install-GampApache {
         conf     = $config.conf
         service  = (Get-GampApacheServiceInfo $paths $settings.Service).state
     }
+}
+
+# Après un changement d'un autre composant (PHP...) : régénère la configuration d'Apache s'il est installé,
+# puis le redémarre s'il tourne en service. Renvoie absent | updated | restarted.
+function Sync-GampApache {
+    $i = Get-GampApacheInstalled
+    if (-not $i) { return 'absent' }
+    [void] (Update-GampApacheConfig $i.Paths)
+    $settings = Get-GampApacheSetting
+    $info = Get-GampApacheServiceInfo $i.Paths $settings.Service
+    if ($info.ours -and $info.state -eq 'running') {
+        Restart-Service -Name $settings.Service -ErrorAction Stop -WarningAction SilentlyContinue
+        return 'restarted'
+    }
+    if (@(Get-GampApacheProcess $i.Paths $settings.Service).Count) {
+        Add-GampWarning 'Apache tourne dans une console (gamp apache run) : le relancer pour appliquer le changement.'
+    }
+    'updated'
+}
+
+# Arrête le service Apache s'il tourne (le temps de remplacer des fichiers qu'il utilise) ; renvoie de quoi le relancer.
+function Suspend-GampApache {
+    $i = Get-GampApacheInstalled
+    if (-not $i) { return $null }
+    $settings = Get-GampApacheSetting
+    $info = Get-GampApacheServiceInfo $i.Paths $settings.Service
+    if (-not ($info.ours -and $info.state -eq 'running')) { return $null }
+    Stop-Service -Name $settings.Service -ErrorAction Stop -WarningAction SilentlyContinue
+    [pscustomobject]@{ Paths = $i.Paths; Settings = $settings }
+}
+
+function Resume-GampApache {
+    param($Suspended)
+    if ($Suspended) { [void] (Start-GampApacheService $Suspended.Paths $Suspended.Settings) }
 }

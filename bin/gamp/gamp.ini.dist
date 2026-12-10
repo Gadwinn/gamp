@@ -48,8 +48,11 @@
 ; Branche utilisée par défaut par les sites : latest ou une branche précise (8.2)
 ;default = latest
 
-; Directives écrites dans le php.ini de chaque branche installée.
+; Directives écrites dans le php.ini de chaque branche installée (gamp php config pour l'appliquer).
 ; Toute directive de php.ini est acceptée, même si elle n'est pas listée ici.
+; Pour une seule branche, ajouter une section qui complète celle-ci, exemple :
+;   [php.ini."7.4"]
+;   memory_limit = 256M
 [php.ini]
 ;memory_limit = 512M
 ;post_max_size = 70M
@@ -60,17 +63,21 @@
 ;upload_tmp_dir = "{root}/tmp"
 ;soap.wsdl_cache_dir = "{root}/tmp"
 ;opcache.file_cache = "{root}/tmp"
-; Xdebug (si installé) : débogage à la demande (extension du navigateur ou XDEBUG_TRIGGER) ;
-; couverture PHPUnit : XDEBUG_MODE=coverage vendor/bin/phpunit
-;xdebug.mode = debug
+; Xdebug (si installé : gamp php extension install xdebug) : var_dump et erreurs lisibles (develop), débogage
+; à la demande (debug : extension du navigateur ou XDEBUG_TRIGGER) ; couverture PHPUnit :
+; php -d xdebug.mode=coverage vendor/bin/phpunit
+;xdebug.mode = develop,debug
 ;xdebug.start_with_request = trigger
+; Canal de contrôle d'Xdebug 3.5 : sous Windows, il rend PHP jusqu'à 100 fois plus lent (constaté avec 3.5.3)
+;xdebug.control_socket = off
 ;curl.cainfo = "{root}/bin/php/cacert.pem"
 ;openssl.cafile = "{root}/bin/php/cacert.pem"
 
 ; Extensions activées dans chaque branche (celles qui n'existent pas dans une branche sont ignorées).
-; Une extension non livrée avec PHP (xdebug, redis, imagick...) s'installe avec gamp.
+; Une extension non livrée avec PHP (xdebug, redis, imagick...) s'installe avec : gamp php extension install <nom>
+; Liste propre à une branche (remplace celle-ci) : section [php.extensions."7.4"], clé enabled.
 [php.extensions]
-;enabled = curl, exif, fileinfo, gd, gettext, gmp, intl, mbstring, mysqli, odbc, openssl, pdo_mysql, pdo_odbc, pdo_pgsql, pdo_sqlite, sockets, sodium, zip
+;enabled = opcache, curl, exif, fileinfo, gd, gettext, gmp, intl, mbstring, mysqli, odbc, openssl, pdo_mysql, pdo_odbc, pdo_pgsql, pdo_sqlite, sockets, sodium, zip
 
 ; ----------------------------------------------------------------------------
 ; Sites

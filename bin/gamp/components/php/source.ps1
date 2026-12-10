@@ -89,3 +89,43 @@ Register-GampSource -Name 'php' -Summary 'PHP pour Windows (NTS x64)' -Page 'htt
         New-GampRelease -Source 'php' -Version $pick.version -Branch $pick.branch -FileName $pick.fileName -Url $url `
             -Page 'https://windows.php.net/download/' -Sha256 $pick.sha256
     }
+
+# Extensions PECL compilées pour Windows : <base>/<nom>/<version>/php_<nom>-<version>-<branche PHP>-nts-<vs>-x64.zip
+# Pas de somme de contrôle publiée (HTTPS seulement).
+$script:GampPeclBase = 'https://downloads.php.net/~windows/pecl/releases/'
+
+# Versions publiées d'une extension, de la plus récente à la plus ancienne : stables d'abord, préversions ensuite.
+function Get-GampPeclVersion {
+    param([Parameter(Mandatory)][string] $Name)
+    $html = Invoke-GampWebRequest "$script:GampPeclBase$Name/" -AllowNotFound
+    if ($null -eq $html) { throw (New-GampError not_found "Extension PECL introuvable : $Name (liste : $script:GampPeclBase)" ([ordered]@{ page = $script:GampPeclBase })) }
+    $all = @([regex]::Matches($html, 'href="(?:[^"]*/)?(\d+\.\d+[^"/]*)/"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    $stable = @($all | Where-Object { $_ -match '^\d+(\.\d+)*$' } | Sort-Object { ConvertTo-GampVersionKey $_ } -Descending)
+    $pre = @($all | Where-Object { $_ -notmatch '^\d+(\.\d+)*$' } | Sort-Object { ConvertTo-GampVersionKey $_ } -Descending)
+    @($stable) + @($pre)
+}
+
+# Nom du zip d'une version pour une branche de PHP (NTS x64), ou $null si cette version n'a pas ce build.
+function Find-GampPeclFile {
+    param([string] $Html, [string] $Name, [string] $Version, [string] $PhpBranch, [string] $Vs)
+    $pattern = 'php_' + [regex]::Escape($Name) + '-' + [regex]::Escape($Version) + '-' + [regex]::Escape($PhpBranch) + '-nts-' + [regex]::Escape($Vs) + '-x64\.zip'
+    $m = [regex]::Match($Html, $pattern, 'IgnoreCase')
+    if ($m.Success) { $m.Value } else { $null }
+}
+
+# Version la plus récente (stable de préférence) qui a un build pour cette branche de PHP ; Version force une version.
+function Resolve-GampPeclRelease {
+    param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][string] $PhpBranch, [Parameter(Mandatory)][string] $Vs, [string] $Version)
+    $candidates = if ($Version) { @($Version) } else { @(Get-GampPeclVersion $Name | Select-Object -First 25) }
+    foreach ($v in $candidates) {
+        $dir = "$script:GampPeclBase$Name/$v/"
+        $html = Invoke-GampWebRequest $dir -AllowNotFound
+        if ($null -eq $html) { continue }
+        $file = Find-GampPeclFile $html $Name $v $PhpBranch $Vs
+        if ($file) {
+            return New-GampRelease -Source "pecl-$Name" -Version $v -Branch $PhpBranch -FileName $file -Url "$dir$file" -Page "https://pecl.php.net/package/$Name"
+        }
+    }
+    $which = if ($Version) { "$Name $Version" } else { $Name }
+    throw (New-GampError not_found "Pas de build Windows de $which pour PHP $PhpBranch (NTS x64, $Vs) : $script:GampPeclBase$Name/" ([ordered]@{ page = "$script:GampPeclBase$Name/" }))
+}
