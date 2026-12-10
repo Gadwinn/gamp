@@ -109,11 +109,12 @@ function Get-GampPhpExtensionSetting {
 # Lignes de chargement des extensions présentes dans ext/ : extension=php_x.dll, zend_extension="<chemin absolu>".
 # gd s'appelle gd2 avant PHP 8 ; opcache est intégré à PHP à partir de 8.5 (pas de DLL).
 function Get-GampPhpExtensionLine {
-    param([Parameter(Mandatory)][string] $ExtDir, [string[]] $Names)
+    param([Parameter(Mandatory)][string] $ExtDir, [string[]] $Names, [string[]] $Builtin = @())
     $lines = [System.Collections.Generic.List[string]]::new()
     $loaded = [System.Collections.Generic.List[string]]::new()
     $missing = [System.Collections.Generic.List[string]]::new()
     foreach ($name in $Names) {
+        if ($name -in $Builtin) { $loaded.Add($name); continue }
         $file = "php_$name.dll"
         if (-not (Test-Path -LiteralPath (Join-Path $ExtDir $file)) -and $name -eq 'gd' -and (Test-Path -LiteralPath (Join-Path $ExtDir 'php_gd2.dll'))) { $file = 'php_gd2.dll' }
         if (-not (Test-Path -LiteralPath (Join-Path $ExtDir $file))) {
@@ -130,7 +131,7 @@ function Get-GampPhpExtensionLine {
 # Texte du php.ini : modèle de PHP (php.ini-development), directives remplacées à leur place (ou ajoutées à la fin),
 # extensions du modèle désactivées puis celles de gamp.ini ajoutées à la fin.
 function New-GampPhpIni {
-    param([Parameter(Mandatory)][AllowEmptyString()][string[]] $Template, [Parameter(Mandatory)][string] $ExtDir, [System.Collections.IDictionary] $Directives = @{}, [string[]] $Extensions = @())
+    param([Parameter(Mandatory)][AllowEmptyString()][string[]] $Template, [Parameter(Mandatory)][string] $ExtDir, [System.Collections.IDictionary] $Directives = @{}, [string[]] $Extensions = @(), [string[]] $Builtin = @())
     $lines = [System.Collections.Generic.List[string]]::new([string[]] $Template)
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($lines[$i] -match '^\s*(zend_)?extension\s*=') { $lines[$i] = ';' + $lines[$i] }
@@ -153,7 +154,7 @@ function New-GampPhpIni {
         }
         if ($index -ge 0) { $lines[$index] = $line } else { $appended.Add($line) }
     }
-    $ext = Get-GampPhpExtensionLine $ExtDir $Extensions
+    $ext = Get-GampPhpExtensionLine $ExtDir $Extensions $Builtin
     $text = @(
         '; Généré par gamp : ne pas modifier, ce fichier est réécrit par "gamp php config".'
         '; Réglages : gamp.ini, sections [php.ini] et [php.extensions] (ou [php.ini."<branche>"] pour une seule branche).'
@@ -168,12 +169,21 @@ function New-GampPhpIni {
     [pscustomobject]@{ Text = ($text -join "`r`n") + "`r`n"; Loaded = $ext.Loaded; Missing = $ext.Missing }
 }
 
+# Extensions compilées dans PHP (php -n -m), en minuscules ; Zend OPcache -> opcache. Elles n'ont pas de DLL.
+function Get-GampPhpBuiltin {
+    param([Parameter(Mandatory)][string] $Php)
+    $r = Invoke-GampNative $Php @('-n', '-m')
+    if (Test-GampMissingDllExit $r.ExitCode) { throw (New-GampPhpVcRedistRequired) }
+    @($r.Stdout -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^\[' } |
+            ForEach-Object { if ($_ -eq 'Zend OPcache') { 'opcache' } else { $_.ToLowerInvariant() } } | Select-Object -Unique)
+}
+
 # Génère le php.ini d'une branche, le teste avec php.exe (avertissements de démarrage = refus), puis le met en place.
 function Update-GampPhpIni {
     param([Parameter(Mandatory)] $Paths, $Config)
     $template = @('php.ini-development', 'php.ini-production') | ForEach-Object { Join-Path $Paths.Dir $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $template) { throw (New-GampError error "Modèle php.ini-development absent de $($Paths.Dir).") }
-    $ini = New-GampPhpIni (Read-GampTextLine $template) $Paths.Ext (Get-GampPhpIniDirective $Paths.Branch $Config) (Get-GampPhpExtensionSetting $Paths.Branch $Config)
+    $ini = New-GampPhpIni (Read-GampTextLine $template) $Paths.Ext (Get-GampPhpIniDirective $Paths.Branch $Config) (Get-GampPhpExtensionSetting $Paths.Branch $Config) (Get-GampPhpBuiltin $Paths.Php)
     $staging = "$($Paths.Ini).new"
     [IO.File]::WriteAllText($staging, $ini.Text, [Text.UTF8Encoding]::new($false))
     try {
@@ -487,7 +497,17 @@ function Install-GampPhpExtension {
     } finally {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
+    if ($Name -in 'sqlsrv', 'pdo_sqlsrv' -and -not (Get-GampSqlServerOdbcDriver)) {
+        Add-GampWarning "$Name a besoin du pilote ODBC Microsoft pour SQL Server, absent de ce poste (gamp ne l'installe pas) : https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server"
+    }
     [ordered]@{ extension = $Name; version = $rel.version; branch = $paths.Branch; loaded = $Name -in $change.Result.extensions; apache = $change.Sync.apache }
+}
+
+# Pilotes ODBC pour SQL Server installés (64 bits), requis par sqlsrv et pdo_sqlsrv
+function Get-GampSqlServerOdbcDriver {
+    $drivers = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI\ODBC Drivers' -ErrorAction SilentlyContinue
+    if (-not $drivers) { return @() }
+    @($drivers.PSObject.Properties.Name | Where-Object { $_ -match '^ODBC Driver \d+ for SQL Server$' })
 }
 
 # Ajoute une extension à [php.extensions] enabled (liste effective, valeurs par défaut comprises).
@@ -499,5 +519,68 @@ function Enable-GampPhpExtensionSetting {
     $ini = (Get-GampPath).UserIni
     $lines = [System.Collections.Generic.List[string]]::new([string[]] (Read-GampTextLine $ini))
     [void] (Set-GampIniValue $lines @('php', 'extensions') 'enabled' ((@($current) + $Name) -join ', '))
+    Write-GampTextLine $ini $lines.ToArray()
+}
+
+# Extensions d'une branche : intégrées à PHP, livrées (ext/), installées par gamp (PECL) ; activée ou non.
+function Get-GampPhpExtensionInfo {
+    param([string] $Branch)
+    $target = if ($Branch) { Get-GampPhpRequired $Branch } else { Get-GampPhpDefault }
+    if (-not $target) { throw (New-GampError not_found 'Aucune branche de PHP installée par gamp : gamp php install') }
+    $paths = $target.Paths
+    $enabled = @(Get-GampPhpExtensionSetting $paths.Branch)
+    $builtin = @(Get-GampPhpBuiltin $paths.Php)
+    $pecl = if ($target.Marker['extensions'] -is [System.Collections.IDictionary]) { $target.Marker['extensions'] } else { @{} }
+    $names = [System.Collections.Generic.SortedSet[string]]::new([string[]] $enabled)
+    foreach ($f in Get-ChildItem -LiteralPath $paths.Ext -Filter 'php_*.dll' -File -ErrorAction SilentlyContinue) {
+        [void] $names.Add(($f.BaseName -replace '^php_', '').ToLowerInvariant())
+    }
+    foreach ($b in $builtin) { [void] $names.Add($b) }
+    $list = foreach ($n in $names) {
+        $source = if ($pecl.Contains($n)) { 'pecl' } elseif ($n -in $builtin) { 'builtin' }
+        elseif ((Test-Path -LiteralPath (Join-Path $paths.Ext "php_$n.dll")) -or ($n -eq 'gd' -and (Test-Path -LiteralPath (Join-Path $paths.Ext 'php_gd2.dll')))) { 'bundled' }
+        else { 'missing' }
+        $state = if ($source -eq 'builtin') { 'always' } elseif ($n -in $enabled) { if ($source -eq 'missing') { 'missing' } else { 'enabled' } } else { 'available' }
+        if ($n -eq 'gd2' -and 'gd' -in $names) { continue }
+        [ordered]@{ name = $n; source = $source; state = $state; version = if ($source -eq 'pecl') { $pecl[$n]['version'] } else { $null } }
+    }
+    [ordered]@{ branch = $paths.Branch; extensions = @($list) }
+}
+
+# Retire une extension installée par gamp (PECL) d'une branche : sa DLL et ses dépendances non partagées.
+# Elle sort de [php.extensions] enabled quand plus aucune branche ne la fournit.
+function Remove-GampPhpExtension {
+    param([Parameter(Mandatory)][string] $Name, [string] $Branch)
+    $Name = $Name.ToLowerInvariant() -replace '^php_', ''
+    $target = if ($Branch) { Get-GampPhpRequired $Branch } else { Get-GampPhpDefault }
+    if (-not $target) { throw (New-GampError not_found 'Aucune branche de PHP installée par gamp : gamp php install') }
+    $paths = $target.Paths
+    $marker = $target.Marker
+    if ($marker['extensions'] -isnot [System.Collections.IDictionary] -or -not $marker['extensions'].Contains($Name)) {
+        throw (New-GampError not_found "$Name n'a pas été installée par gamp dans PHP $($paths.Branch) (seules les extensions PECL se retirent ; une extension livrée se désactive dans [php.extensions] enabled).")
+    }
+    $shared = @(foreach ($k in $marker['extensions'].Keys) { if ($k -ne $Name) { @($marker['extensions'][$k]['files']) } })
+    $change = Invoke-GampPhpChange $paths.Dir {
+        foreach ($f in @($marker['extensions'][$Name]['files'])) {
+            if ($f -in $shared) { continue }
+            Remove-Item -LiteralPath (Join-Path $paths.Dir $f) -Force -ErrorAction SilentlyContinue
+        }
+        $marker['extensions'].Remove($Name)
+        Write-GampComponentMarker $paths.Dir $marker
+        $still = @(Get-GampPhpInstalled | Where-Object { Test-Path -LiteralPath (Join-Path $_.Paths.Ext "php_$Name.dll") })
+        if (-not $still.Count) { Disable-GampPhpExtensionSetting $Name }
+        Update-GampPhpIni $paths
+    }
+    [ordered]@{ extension = $Name; branch = $paths.Branch; removed = $true; apache = $change.Sync.apache }
+}
+
+function Disable-GampPhpExtensionSetting {
+    param([Parameter(Mandatory)][string] $Name)
+    $current = [string[]] (ConvertTo-GampList (Get-GampSetting @('php', 'extensions') 'enabled' ''))
+    if ($Name -notin $current) { return }
+    [void] (Initialize-GampUserIni)
+    $ini = (Get-GampPath).UserIni
+    $lines = [System.Collections.Generic.List[string]]::new([string[]] (Read-GampTextLine $ini))
+    [void] (Set-GampIniValue $lines @('php', 'extensions') 'enabled' ((@($current | Where-Object { $_ -ne $Name })) -join ', '))
     Write-GampTextLine $ini $lines.ToArray()
 }

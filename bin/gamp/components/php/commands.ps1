@@ -46,6 +46,7 @@ Register-GampCommand -Name 'php install' `
         switch ($d.action) {
             'unchanged' { "PHP $($d.version) est déjà installé ($($d.path))." }
             'upgraded' { "PHP $($d.branch) mis à jour : $($d.previous) -> $($d.version)." }
+            'reinstalled' { "PHP $($d.version) réinstallé (extensions de gamp reprises)." }
             default { "PHP $($d.version) installé dans $($d.path). Branche par défaut : $($d.default)." }
         }
     }
@@ -95,3 +96,26 @@ Register-GampCommand -Name 'php extension install' `
         Install-GampPhpExtension -Name $p.name -Branch $(if ($p.Contains('branch')) { $p.branch }) -Version $(if ($p.Contains('version')) { $p.version }) -Interactive:(Test-GampInteractive $ctx.Globals)
     } `
     -Format { param($d) "$($d.extension) $($d.version) installée pour PHP $($d.branch)$(if (-not $d.loaded) { ' (non chargée : voir les avertissements)' })." }
+
+Register-GampCommand -Name 'php extension list' -ReadOnly `
+    -Summary 'Extensions d''une branche : intégrées, livrées, installées par gamp ; activées ou non' `
+    -Parameters @(@{ Name = 'branch'; Positional = $true; Description = 'Branche de PHP ; défaut : branche par défaut' }) `
+    -Examples @('gamp php extension list', 'gamp php extension list 7.4') `
+    -Handler { param($p, $ctx) Get-GampPhpExtensionInfo $(if ($p.Contains('branch')) { $p.branch }) } `
+    -Format {
+        param($d)
+        $label = @{ always = 'toujours'; enabled = 'activée'; available = 'disponible'; missing = 'ABSENTE' }
+        $src = @{ builtin = 'intégrée'; bundled = 'livrée'; pecl = 'PECL'; missing = '' }
+        $lines = foreach ($e in $d.extensions) { '{0,-16} {1,-11} {2}{3}' -f $e.name, $label[$e.state], $src[$e.source], $(if ($e.version) { " $($e.version)" }) }
+        (@("PHP $($d.branch)") + $lines) -join "`n"
+    }
+
+Register-GampCommand -Name 'php extension remove' `
+    -Summary 'Retire une extension installée par gamp (PECL) d''une branche' `
+    -Parameters @(
+        @{ Name = 'name'; Positional = $true; Required = $true; Description = 'Nom de l''extension, ex : imagick' }
+        @{ Name = 'branch'; Positional = $true; Description = 'Branche de PHP ; défaut : branche par défaut' }
+    ) `
+    -Examples @('gamp php extension remove imagick 8.2') `
+    -Handler { param($p, $ctx) Remove-GampPhpExtension -Name $p.name -Branch $(if ($p.Contains('branch')) { $p.branch }) } `
+    -Format { param($d) "$($d.extension) retirée de PHP $($d.branch)." }

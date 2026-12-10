@@ -69,6 +69,15 @@ Describe 'php.ini généré' {
         $lines | Should -Contain "zend_extension=`"$(ConvertTo-GampSlashPath $ext)/php_xdebug.dll`""
         $ini.Missing | Should -Be @('inexistante') -Because 'opcache est intégré à PHP 8.5 et plus : pas de DLL'
     }
+
+    It 'une extension compilée dans PHP est chargée sans ligne ni avertissement' {
+        $ext = Join-Path $root 'fake-ext2'
+        New-Item -ItemType Directory -Path $ext -Force | Out-Null
+        $ini = New-GampPhpIni @('[PHP]') $ext ([ordered]@{}) @('zip', 'opcache') @('zip', 'opcache', 'core')
+        $ini.Missing | Should -BeNullOrEmpty
+        $ini.Loaded | Should -Be @('zip', 'opcache')
+        $ini.Text | Should -Not -Match 'extension=.*zip'
+    }
 }
 
 Describe 'Branches, lanceurs et Apache' {
@@ -118,6 +127,39 @@ Describe 'Branches, lanceurs et Apache' {
         $conf | Should -Match 'Options \+ExecCGI'
         $conf | Should -Match 'SetHandler fcgid-script'
         $conf | Should -Match 'FcgidInitialEnv SystemRoot'
+    }
+}
+
+Describe 'Retrait d''une extension PECL' {
+    BeforeEach {
+        Remove-Item -LiteralPath (Join-Path $root 'bin\php') -Recurse -Force -ErrorAction SilentlyContinue
+        Set-TestIni "[php.extensions]`r`nenabled = curl, imagick, apcu`r`n"
+    }
+    AfterEach { Remove-Item -LiteralPath (Join-Path $root 'gamp.ini') -ErrorAction SilentlyContinue }
+
+    It 'supprime ses fichiers sauf ceux partagés, la sort de enabled si plus aucune branche ne l''a' {
+        $p = New-FakePhp '8.2' @('imagick', 'apcu')
+        foreach ($f in 'CORE_RL_a_.dll', 'commun.dll') { New-Item -ItemType File -Path (Join-Path $p.Dir $f) -Force | Out-Null }
+        $m = Read-GampComponentMarker $p.Dir
+        $m['extensions'] = [ordered]@{
+            imagick = [ordered]@{ version = '3.8.1'; files = @('ext\php_imagick.dll', 'CORE_RL_a_.dll', 'commun.dll') }
+            apcu    = [ordered]@{ version = '5.1.28'; files = @('ext\php_apcu.dll', 'commun.dll') }
+        }
+        Write-GampComponentMarker $p.Dir $m
+        Mock Invoke-GampPhpChange { & $Action; [pscustomobject]@{ Sync = [ordered]@{ apache = 'absent' } } }
+        Mock Update-GampPhpIni { }
+        $r = Remove-GampPhpExtension 'imagick' '8.2'
+        $r.removed | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $p.Ext 'php_imagick.dll') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $p.Dir 'CORE_RL_a_.dll') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $p.Dir 'commun.dll') | Should -BeTrue -Because 'apcu l''utilise aussi'
+        (Read-GampComponentMarker $p.Dir)['extensions'].Keys | Should -Be @('apcu')
+        Get-GampPhpExtensionSetting '8.2' | Should -Be @('curl', 'apcu')
+    }
+
+    It 'refuse une extension livrée avec PHP' {
+        [void] (New-FakePhp '8.2' @('curl'))
+        { Remove-GampPhpExtension 'curl' '8.2' } | Should -Throw -ExpectedMessage '*PECL*'
     }
 }
 

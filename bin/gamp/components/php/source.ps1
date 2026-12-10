@@ -116,7 +116,7 @@ function Find-GampPeclFile {
 # Version la plus récente (stable de préférence) qui a un build pour cette branche de PHP ; Version force une version.
 function Resolve-GampPeclRelease {
     param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][string] $PhpBranch, [Parameter(Mandatory)][string] $Vs, [string] $Version)
-    $candidates = if ($Version) { @($Version) } else { @(Get-GampPeclVersion $Name | Select-Object -First 25) }
+    $candidates = if ($Version) { @($Version) } else { @(Get-GampPeclVersion $Name | Select-Object -First 60) }
     foreach ($v in $candidates) {
         $dir = "$script:GampPeclBase$Name/$v/"
         $html = Invoke-GampWebRequest $dir -AllowNotFound

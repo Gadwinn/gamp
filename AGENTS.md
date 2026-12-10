@@ -43,3 +43,10 @@ Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s
 - `gamp download list [composant]` : composants téléchargeables, puis versions disponibles d'un composant (branche, dernière version, état).
 - `gamp download get <composant> [version]` : `latest`, `lts` (mariadb), une branche (`8.2`) ou une version (`8.2.30`). Le fichier va dans `tmp/downloads/`, vérifié par SHA256 (ou signature Microsoft pour vcredist).
 - Erreur `download_failed` : `details` donne `page`, `fileName` et `cacheDir`. Demander à l'utilisateur de télécharger le fichier depuis `page` et de le placer dans `cacheDir` sous le nom `fileName`, puis relancer la même commande : le fichier déposé est vérifié et repris.
+
+## PHP
+
+- `gamp php list` : branches installées et branche par défaut ; `gamp php install <branche>` ; `gamp php use <branche>`.
+- Ne jamais modifier un `php.ini` : il est généré. Changer `[php.ini]` (ou `[php.ini."<branche>"]`) avec `gamp config set`, puis `gamp php config`.
+- Extensions : `gamp php extension list [branche]`, `gamp php extension install <nom> [branche]` (PECL), `gamp php extension remove <nom> [branche]`.
+- Lancer une branche précise : `bin/php/php<branche>.cmd` (ex. `php7.4.cmd`) ; `bin/php/current/php.exe` = branche par défaut.
