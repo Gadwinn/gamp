@@ -48,6 +48,8 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | Composants étrangers | gamp ne touche jamais un composant qu'il n'a pas installé (ex. PostgreSQL installé par l'installateur EDB chez les collègues) ; `doctor` signale un conflit de port ; import optionnel et explicite (`gamp postgresql import`, sauvegarde de l'ancien puis restauration, désinstallation de l'ancien laissée à l'utilisateur) : Willy le fera pour son poste |
 | Sauvegarde | `gamp backup` / `gamp restore` officialisent `dumps/` (un fichier par base + utilisateurs et droits, cohérent) ; Kopia appelle `gamp backup` directement ; option du type `--max-age 24h` |
 | HTTPS | sans dépendance (PowerShell natif) ; CA ajoutée à `LocalMachine\Root` pendant l'installation (admin, sans fenêtre de confirmation, tous les utilisateurs) ; certificat avec les sites en SAN ; CA ajoutée aussi au `cacert.pem` de PHP |
+| Réglages MariaDB | section ouverte `[mariadb.ini]` dans `gamp.ini` (comme `[php.ini]`), recopiée dans `my.ini` ; défauts dev : `innodb_buffer_pool_size` relevé, `innodb_flush_log_at_trx_commit = 2` ; pas de `skip-name-resolve` (gain nul en local, casse les comptes `@localhost`) |
+| Xdebug | `xdebug.mode = debug` + `xdebug.start_with_request = trigger` par défaut (débogage à la demande, presque sans coût sinon) ; couverture PHPUnit via `XDEBUG_MODE=coverage` (ou PCOV) ; jamais `develop` ni `coverage` permanent (constat 2026-12-10 : 8.6 en `develop` par défaut dans `C:\gamp`, lent, traces énormes dans les logs ; corrigé à la main le 2026-12-10, sauvegarde `php.ini.bak-20261210`) |
 | Branche git | toute la refonte sur `feature/gamp-core` jusqu'au bout ; nettoyage des anciens `.bat` à la fin (migration 0001) |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
@@ -166,6 +168,8 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 ## Questions ouvertes
 
 1. À tester pendant l'implémentation : arrêt du service Apache avec fcgid ; fcgid avec PHP 5.x (secondaire).
+2. À mesurer à l'étape 3 : OPcache avec fcgid (cache partagé ou non entre les `php-cgi` d'une même version ; effet de `opcache.file_cache` après l'arrêt d'un processus inactif) et réglages fcgid (processus gardés en vie).
+3. Antivirus : rien pour l'instant (on vérifie d'abord si la lenteur disparaît avec Xdebug corrigé). Pistes gardées si besoin : jamais le dossier `www` entier (code Composer, uploads) ; exclure seulement les données MariaDB et les processus `httpd.exe` / `php-cgi.exe`, en option à l'installation, après mesure du gain.
 
 ## Avancement
 

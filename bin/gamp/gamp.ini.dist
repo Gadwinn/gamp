@@ -55,6 +55,10 @@
 ;upload_tmp_dir = "{root}/tmp"
 ;soap.wsdl_cache_dir = "{root}/tmp"
 ;opcache.file_cache = "{root}/tmp"
+; Xdebug (si installé) : débogage à la demande (extension du navigateur ou XDEBUG_TRIGGER) ;
+; couverture PHPUnit : XDEBUG_MODE=coverage vendor/bin/phpunit
+;xdebug.mode = debug
+;xdebug.start_with_request = trigger
 ;curl.cainfo = "{root}/bin/php/cacert.pem"
 ;openssl.cafile = "{root}/bin/php/cacert.pem"
 
