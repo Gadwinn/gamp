@@ -106,6 +106,20 @@ Describe 'gamp (bout en bout)' {
         }
     }
 
+    It 'download list sans argument liste les composants téléchargeables (sans réseau)' {
+        $r = Invoke-GampProcess $root @('download', 'list')
+        $r.ExitCode | Should -Be 0
+        $r.Json.data.component | Should -Contain 'php'
+        ($r.Json.data | Where-Object component -EQ 'mariadb').default | Should -Be 'lts'
+    }
+
+    It 'download get : composant ou version invalide, code 2 sans accès réseau' {
+        (Invoke-GampProcess $root @('download', 'get', 'inconnu')).Json.error.code | Should -Be 'invalid_argument'
+        $r = Invoke-GampProcess $root @('download', 'get', 'php', 'lts')
+        $r.ExitCode | Should -Be 2
+        $r.Json.error.code | Should -Be 'invalid_argument'
+    }
+
     It 'en mode texte, les erreurs vont sur stderr et la sortie standard reste vide' {
         $r = Invoke-GampProcess $root @('frobnicate') -Raw
         $r.Stdout | Should -BeNullOrEmpty

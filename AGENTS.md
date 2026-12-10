@@ -37,3 +37,9 @@ Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s
 - `gamp.ini` (racine) : réglages de l'utilisateur. Lire et écrire avec `gamp config get` / `gamp config set <section> <cle> <valeur>`, qui conservent les commentaires.
 - `bin/gamp/gamp.ini.dist` : référence documentée de toutes les options et de leurs valeurs par défaut. Ne pas la modifier : elle est remplacée à chaque mise à jour.
 - Une section dont le nom contient des points s'écrit entre guillemets : `gamp config set 'sites."www.exemple.com"' php 8.2`.
+
+## Téléchargements
+
+- `gamp download list [composant]` : composants téléchargeables, puis versions disponibles d'un composant (branche, dernière version, état).
+- `gamp download get <composant> [version]` : `latest`, `lts` (mariadb), une branche (`8.2`) ou une version (`8.2.30`). Le fichier va dans `tmp/downloads/`, vérifié par SHA256 (ou signature Microsoft pour vcredist).
+- Erreur `download_failed` : `details` donne `page`, `fileName` et `cacheDir`. Demander à l'utilisateur de télécharger le fichier depuis `page` et de le placer dans `cacheDir` sous le nom `fileName`, puis relancer la même commande : le fichier déposé est vérifié et repris.

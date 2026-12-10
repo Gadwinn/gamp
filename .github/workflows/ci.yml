@@ -20,9 +20,22 @@ jobs:
           $c = New-PesterConfiguration
           $c.Run.Path = 'tests'
           $c.Run.Exit = $true
+          $c.Filter.ExcludeTag = 'Online'
           $c.Output.Verbosity = 'Detailed'
           $c.TestResult.Enabled = $true
           $c.TestResult.OutputPath = 'test-results.xml'
+          Invoke-Pester -Configuration $c
+
+      # Sources de téléchargement réelles : signale qu'un site a changé, sans bloquer la CI
+      - name: Sources en ligne
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests'
+          $c.Run.Exit = $true
+          $c.Filter.Tag = 'Online'
+          $c.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $c
 
       - name: gamp.cmd démarre

@@ -2,11 +2,12 @@
 
 $script:RepoRoot = (Resolve-Path "$PSScriptRoot\..").Path
 
-# Fichiers de bin/gamp/lib (et des commandes si demandé) à charger par l'appelant avec  . $_.FullName
+# Fichiers de bin/gamp/lib (et des composants, des commandes si demandé) à charger par l'appelant avec  . $_.FullName
 function Get-GampLibFile {
-    param([switch] $WithCommands)
+    param([switch] $WithComponents, [switch] $WithCommands)
     $script:GampHome = Join-Path $script:RepoRoot 'bin\gamp'
     $files = @(Get-ChildItem "$script:GampHome\lib\*.ps1" | Sort-Object Name)
+    if ($WithComponents -or $WithCommands) { $files += Get-ChildItem "$script:GampHome\components" -Filter '*.ps1' -Recurse | Sort-Object FullName }
     if ($WithCommands) { $files += Get-ChildItem "$script:GampHome\commands\*.ps1" | Sort-Object Name }
     $files
 }

@@ -48,6 +48,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | Composants étrangers | gamp ne touche jamais un composant qu'il n'a pas installé (ex. PostgreSQL installé par l'installateur EDB chez les collègues) ; `doctor` signale un conflit de port ; import optionnel et explicite (`gamp postgresql import`, sauvegarde de l'ancien puis restauration, désinstallation de l'ancien laissée à l'utilisateur) : Willy le fera pour son poste |
 | Sauvegarde | `gamp backup` / `gamp restore` officialisent `dumps/` (un fichier par base + utilisateurs et droits, cohérent) ; Kopia appelle `gamp backup` directement ; option du type `--max-age 24h` |
 | HTTPS | sans dépendance (PowerShell natif) ; CA ajoutée à `LocalMachine\Root` pendant l'installation (admin, sans fenêtre de confirmation, tous les utilisateurs) ; certificat avec les sites en SAN ; CA ajoutée aussi au `cacert.pem` de PHP |
+| Branche git | toute la refonte sur `feature/gamp-core` jusqu'au bout ; nettoyage des anciens `.bat` à la fin (migration 0001) |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
 ## Recommandations en attente de validation
@@ -170,6 +171,15 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 
 - **Étape 1 (socle)** : branche `feature/gamp-core`, en relecture. `gamp.cmd` (installe pwsh via winget s'il manque), `bin/gamp/` (registre, CLI, sortie texte/JSON, codes de sortie, `gamp.ini` + `gamp.ini.dist`, relais d'élévation), commandes `help`, `version`, `config path|get|set|sync`, `admin check` ; 42 tests Pester ; CI GitHub Actions ; `AGENTS.md`.
   - Choix faits en cours de route : JSON en ASCII (accents échappés) pour être lisible quelle que soit la console ; `--no-elevate` pour échouer (code 3) au lieu d'afficher l'UAC ; une section se désigne comme dans le fichier (`sites."www.exemple.com"`) et la clé à part (`gamp config set <section> <cle> <valeur>`) ; sections ouvertes sans avertissement : `[php.ini]` et `[sites.*]` ; `export-ignore` sur `tests/`, `docs/`, `.github/`, `.githooks/`.
+
+- **Étape 2 (téléchargements)** : en relecture. Sources déclarées par composant (`bin/gamp/components/<nom>/source.ps1`) : `php`, `apache`, `mod_fcgid`, `mariadb`, `postgresql`, `mailpit`, `vcredist` ; commandes `download list [composant]` et `download get <composant> [version]` ; cache `tmp/downloads/` ; tests hors ligne + tests `Online` (CI, non bloquants).
+  - Faits constatés (2026-12-09) :
+    - Apache Lounge redirige l'user-agent de PowerShell vers `http://localhost/` : gamp envoie le sien (`gamp/<version>`). Seule la dernière version d'Apache est en ligne ; pas de `.txt` de sommes pour les modules (mod_fcgid vérifié par HTTPS seulement).
+    - PHP : `releases.json` (dernière version de chaque branche, SHA256, clé `nts-vs18-x64` pour 8.6) ; `archives/` sans somme ; état des branches via `php.net/releases/states.php`.
+    - MariaDB : 12.3 est la LTS la plus récente (défaut) ; les branches en fin de vie (10.6) ne sont plus dans l'API.
+    - PostgreSQL EDB : plusieurs builds par version (`17.12-1` à `-3`), on prend le plus haut ; `.sha256` absent pour les anciennes versions.
+    - Mailpit : SHA256 dans le champ `digest` de l'API GitHub ; zip au nom fixe, renommé `mailpit-<version>-…` dans le cache.
+  - Mode guidé : en console, si le téléchargement échoue, gamp ouvre la page et surveille `tmp/downloads/` et le dossier Téléchargements (copie, ne déplace pas) ; hors console (`--json`), erreur `download_failed` avec la page, le nom du fichier et le dossier où le déposer. Limite : si la page de versions elle-même est inaccessible ou a changé de format (`source_invalid`), pas de mode guidé, l'erreur donne la page.
 
 ## Plan (après validation)
 
