@@ -19,7 +19,8 @@ Register-GampCommand -Name 'apache status' -ReadOnly `
             processes = @(Get-GampApacheProcess $i.Paths $settings.Service).Count
             port      = $settings.HttpPort
             portOwner = Get-GampPortOwner $settings.HttpPort
-            url       = if ($settings.HttpPort -eq 80) { 'http://localhost/' } else { "http://localhost:$($settings.HttpPort)/" }
+            httpsPort = if (Test-GampHttpsActive) { $settings.HttpsPort } else { $null }
+            url       = Get-GampSiteUrl $settings 'localhost'
         }
     }
 
@@ -80,10 +81,13 @@ Register-GampCommand -Name 'apache test' -ReadOnly `
 
 Register-GampCommand -Name 'apache start' `
     -Summary 'Démarre le service Apache' `
+    -Description 'La configuration est régénérée (sites de www/, certificat HTTPS) et testée avant le démarrage.' `
     -Handler {
         param($p, $ctx)
         $i = Get-GampApacheRequired
         $settings = Get-GampApacheSetting
+        Assert-GampApacheServiceOurs (Get-GampApacheServiceInfo $i.Paths $settings.Service)
+        if ((Get-GampApacheServiceInfo $i.Paths $settings.Service).state -ne 'running') { [void] (Update-GampApacheConfig $i.Paths) }
         [ordered]@{ service = $settings.Service; result = Start-GampApacheService $i.Paths $settings }
     } `
     -Format { param($d) if ($d.result -eq 'already') { "Apache tourne déjà ($($d.service))." } else { "Apache démarré ($($d.service))." } }
@@ -99,15 +103,15 @@ Register-GampCommand -Name 'apache stop' `
     -Format { param($d) switch ($d.result) { 'already' { 'Apache est déjà arrêté.' } 'absent' { "Pas de service $($d.service)." } default { 'Apache arrêté.' } } }
 
 Register-GampCommand -Name 'apache restart' `
-    -Summary 'Redémarre le service Apache après avoir testé la configuration' `
+    -Summary 'Redémarre le service Apache après avoir régénéré et testé la configuration' `
+    -Description 'La configuration est régénérée (sites de www/, certificat HTTPS) ; si elle est refusée, Apache n''est pas redémarré.' `
     -Handler {
         param($p, $ctx)
         $i = Get-GampApacheRequired
         $settings = Get-GampApacheSetting
-        $t = Test-GampApacheConfigFile $i.Paths $i.Paths.Conf
-        if (-not $t.Ok) { throw (New-GampError config_invalid "Configuration refusée, Apache n'est pas redémarré : $($t.Output)" ([ordered]@{ output = $t.Output })) }
         $info = Get-GampApacheServiceInfo $i.Paths $settings.Service
         Assert-GampApacheServiceOurs $info
+        [void] (Update-GampApacheConfig $i.Paths)
         if ($info.state -eq 'running') { Restart-Service -Name $settings.Service -ErrorAction Stop -WarningAction SilentlyContinue; $r = 'restarted' }
         else { $r = Start-GampApacheService $i.Paths $settings }
         [ordered]@{ service = $settings.Service; result = $r }
@@ -121,9 +125,9 @@ Register-GampCommand -Name 'apache run' `
         $i = Get-GampApacheRequired
         $settings = Get-GampApacheSetting
         if (@(Get-GampApacheProcess $i.Paths $settings.Service).Count) { throw (New-GampError error 'Apache tourne déjà (service ou autre console) : gamp apache status') }
-        if (-not (Test-Path -LiteralPath $i.Paths.Conf)) { [void] (Update-GampApacheConfig $i.Paths) }
-        Assert-GampApachePortFree $i.Paths $settings.HttpPort
-        $url = if ($settings.HttpPort -eq 80) { 'http://localhost/' } else { "http://localhost:$($settings.HttpPort)/" }
+        [void] (Update-GampApacheConfig $i.Paths)
+        Assert-GampApachePortFree $i.Paths $settings
+        $url = Get-GampSiteUrl $settings 'localhost'
         if (-not $ctx.Globals.Json) { Write-GampStderr "Apache écoute sur $url (Ctrl+C pour arrêter ; journal : $($i.Paths.ErrorLog))" }
         & $i.Paths.Httpd -f $i.Paths.Conf
         $code = $LASTEXITCODE

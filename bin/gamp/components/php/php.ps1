@@ -441,7 +441,22 @@ function Update-GampPhpCacert {
     if (-not (Test-Path -LiteralPath $base)) { New-Item -ItemType Directory -Path $base -Force | Out-Null }
     $target = Join-Path $base 'cacert.pem'
     Copy-Item -LiteralPath $file.path -Destination $target -Force
+    [void] (Update-GampPhpCacertCa)
     [ordered]@{ path = $target; verification = $file.verification; date = (Get-Item -LiteralPath $target).LastWriteTime.ToString('s') }
+}
+
+# Ajoute la CA locale de gamp (si elle existe) à la fin de bin/php/cacert.pem, entre deux marqueurs, ou l'en retire :
+# PHP (curl, openssl) fait alors confiance aux sites https://<dossier>.localhost. Renvoie added | removed | absent.
+function Update-GampPhpCacertCa {
+    param($Ca = (Get-GampHttpsCa))
+    $file = Join-Path (Get-GampPhpBase) 'cacert.pem'
+    if (-not (Test-Path -LiteralPath $file)) { return 'absent' }
+    $text = [IO.File]::ReadAllText($file)
+    $pattern = '(?s)\r?\n?' + [regex]::Escape($script:GampCaPemBegin) + '.*?' + [regex]::Escape($script:GampCaPemEnd) + '\r?\n?'
+    $text = [regex]::Replace($text, $pattern, '').TrimEnd() + "`n"
+    if ($Ca) { $text += "`n$script:GampCaPemBegin`n$($Ca.Subject)`n$($Ca.ExportCertificatePem())`n$script:GampCaPemEnd`n" }
+    [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+    if ($Ca) { 'added' } else { 'removed' }
 }
 
 # ---------------------------------------------------------------------------------------------------------------

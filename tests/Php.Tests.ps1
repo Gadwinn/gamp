@@ -197,7 +197,7 @@ Describe 'PHP installé et servi par Apache (fcgid)' -Tag 'Integration' {
         Remove-Item -LiteralPath (Join-Path $root 'bin\php') -Recurse -Force -ErrorAction SilentlyContinue
         $script:port = 18000 + (Get-Random -Maximum 1000)
         while (Get-GampPortOwner $port) { $script:port++ }
-        Set-TestIni "[apache]`r`nhttp_port = $port`r`nservice = gamp-apache-test-$(Get-Random)`r`n"
+        Set-TestIni "[apache]`r`nhttp_port = $port`r`nhttps_port = $($port + 1000)`r`nservice = gamp-apache-test-$(Get-Random)`r`n"
         New-Item -ItemType Directory -Path (Join-Path $root 'www') -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $root 'www\info.php') -Value '<?php echo PHP_SAPI, " ", PHP_VERSION, " ", extension_loaded("xdebug") ? "xdebug" : "-", " ", bin2hex(random_bytes(2));'
     }
@@ -231,6 +231,28 @@ Describe 'PHP installé et servi par Apache (fcgid)' -Tag 'Integration' {
                 try { $body = (Invoke-WebRequest "http://127.0.0.1:$port/info.php" -TimeoutSec 10).Content } catch { }
             }
             "$body" | Should -Match '^cgi-fcgi \d+\.\d+\.\d+ xdebug [0-9a-f]{4}$'
+        } finally {
+            Get-Process httpd, php-cgi -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root) } | Stop-Process -Force
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'sites : <dossier>.localhost par le catch-all, hôte dédié avec sous-dossier public' {
+        foreach ($d in 'app\public', 'autre') { New-Item -ItemType Directory -Path (Join-Path $root "www\$d") -Force | Out-Null }
+        Set-Content -LiteralPath (Join-Path $root 'www\app\index.php') -Value '<?php echo "racine";'
+        Set-Content -LiteralPath (Join-Path $root 'www\app\public\index.php') -Value '<?php echo "public ", $_SERVER["DOCUMENT_ROOT"];'
+        Set-Content -LiteralPath (Join-Path $root 'www\autre\index.php') -Value '<?php echo "autre ", $_SERVER["DOCUMENT_ROOT"];'
+        $r = Invoke-GampProcess $root @('site', 'set', 'app', 'root', 'public')
+        $r.ExitCode | Should -Be 0 -Because $r.Stdout
+        $p = Start-Process ([Environment]::ProcessPath) -ArgumentList @('-NoProfile', '-File', "`"$root\bin\gamp\gamp.ps1`"", 'apache', 'run') -PassThru -WindowStyle Hidden
+        try {
+            $get = { param($h) try { (Invoke-WebRequest "http://127.0.0.1:$port/" -Headers @{ Host = "$h`:$port" } -TimeoutSec 10).Content } catch { $null } }
+            $body = $null
+            for ($i = 0; $i -lt 60 -and -not $body; $i++) { Start-Sleep -Milliseconds 250; $body = & $get 'app.localhost' }
+            $slash = ConvertTo-GampSlashPath $root
+            $body | Should -Be "public $slash/www/app/public"
+            & $get 'autre.localhost' | Should -Be "autre $slash/www/autre"
+            & $get 'localhost' | Should -Not -BeNullOrEmpty
         } finally {
             Get-Process httpd, php-cgi -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root) } | Stop-Process -Force
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

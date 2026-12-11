@@ -85,20 +85,18 @@
 ; Tout dossier de www/ est accessible sans configuration :
 ;   www/site1               -> http(s)://site1.localhost
 ;   www/www.exemple.com     -> http(s)://www.exemple.com.localhost
-;   http://localhost/site1/ fonctionne aussi.
-; Une section par site pour le régler, exemple (à recopier sans les ; ) :
+;   http://localhost/site1/ fonctionne aussi (toujours avec la branche PHP par défaut).
+; Une section par site pour le régler (gamp site set <dossier> <cle> <valeur>), exemple :
 ;   [sites."www.exemple.com"]
 ;   php = 8.2
-;   public = auto
-; php : branche PHP du site ; public : auto (sous-dossier public/ s'il existe), ou un sous-dossier, ou vide (racine)
+;   root = public
+; php : branche PHP du site ; root : sous-dossier servi (ex : public pour Symfony ou Laravel)
 [sites]
 
-; ----------------------------------------------------------------------------
-; HTTPS local
-; ----------------------------------------------------------------------------
-[https]
-; Autorité de certification locale gamp, reconnue par Windows et les navigateurs
-;enabled = true
+; HTTPS local : gamp https install (une fois, admin) crée une autorité de certification limitée à
+; localhost, *.localhost et aux IP locales, reconnue par Windows, les navigateurs et PHP.
+; Le certificat liste les dossiers de www/ : un nouveau dossier passe en HTTPS au prochain
+; gamp apache start / restart / run.
 
 ; ----------------------------------------------------------------------------
 ; MariaDB (optionnel)

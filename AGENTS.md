@@ -50,3 +50,9 @@ Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s
 - Ne jamais modifier un `php.ini` : il est généré. Changer `[php.ini]` (ou `[php.ini."<branche>"]`) avec `gamp config set`, puis `gamp php config`.
 - Extensions : `gamp php extension list [branche]`, `gamp php extension install <nom> [branche]` (PECL), `gamp php extension remove <nom> [branche]`.
 - Lancer une branche précise : `bin/php/php<branche>.cmd` (ex. `php7.4.cmd`) ; `bin/php/current/php.exe` = branche par défaut.
+
+## Sites et HTTPS
+
+- Tout dossier `www/<dossier>` est servi en `http://<dossier>.localhost` (et `http://localhost/<dossier>/`), sans configuration.
+- `gamp site list` : sites, adresses, branche PHP. `gamp site set <dossier> php 7.4` (branche du site), `gamp site set <dossier> root public` (sous-dossier servi) ; valeur `""` pour retirer un réglage ; `gamp site remove <dossier>` retire ses réglages (jamais le dossier).
+- HTTPS : `gamp https install` (admin, une fois) ; `gamp https status`. Un nouveau dossier passe en HTTPS au prochain `gamp apache restart`.

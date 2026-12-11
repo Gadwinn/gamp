@@ -2,23 +2,28 @@
 # service Windows. httpd.exe est toujours lancé avec -f bin/apache/conf/httpd.conf : la conf du zip ne sert pas.
 #
 #   bin/apache/conf/httpd.conf   généré depuis gamp.ini
-#   bin/apache/conf/gamp/*.conf  généré (PHP, sites, HTTPS : étapes suivantes)
+#   bin/apache/conf/gamp/*.conf  généré (PHP, sites, HTTPS)
+#   bin/apache/conf/ssl/         certificat des sites (généré)
 #   bin/apache/conf/user/*.conf  à l'utilisateur, jamais touché
 #   bin/apache/vhosts/*.conf     à l'utilisateur, jamais touché
 
 # Modules dont gamp a besoin ; [apache.modules] enabled en ajoute
 $script:GampApacheBaseModules = @(
     'access_compat', 'alias', 'auth_basic', 'authn_core', 'authn_file', 'authz_core', 'authz_groupfile', 'authz_host',
-    'authz_user', 'autoindex', 'dir', 'env', 'fcgid', 'filter', 'headers', 'log_config', 'mime', 'reqtimeout', 'setenvif', 'version'
+    'authz_user', 'autoindex', 'dir', 'env', 'fcgid', 'filter', 'headers', 'log_config', 'mime', 'reqtimeout', 'setenvif',
+    'socache_shmcb', 'ssl', 'version', 'vhost_alias'
 )
 
 # Fragments de configuration générés par les autres composants (PHP, sites...) : écrits dans conf/gamp/<nom>.conf.
 # Generate reçoit (Paths, Settings) et renvoie le texte du fragment, ou $null pour ne rien écrire.
+# Prepare (facultatif) est lancé une fois avant la génération, pour les fichiers dont la configuration dépend (certificat).
 $script:GampApacheFragments = [ordered]@{}
+$script:GampApachePrepare = [ordered]@{}
 
 function Register-GampApacheFragment {
-    param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][scriptblock] $Generate)
+    param([Parameter(Mandatory)][string] $Name, [Parameter(Mandatory)][scriptblock] $Generate, [scriptblock] $Prepare)
     $script:GampApacheFragments[$Name] = $Generate
+    if ($Prepare) { $script:GampApachePrepare[$Name] = $Prepare }
 }
 
 function Get-GampApachePath {
@@ -37,6 +42,7 @@ function Get-GampApachePath {
         GampConfDir = Join-Path $base 'conf\gamp'
         UserConfDir = Join-Path $base 'conf\user'
         VhostsDir   = Join-Path $base 'vhosts'
+        SslDir      = Join-Path $base 'conf\ssl'
         Logs        = Join-Path $root 'logs'
         ErrorLog    = Join-Path $root 'logs\apache-error.log'
         Www         = Join-Path $root 'www'
@@ -72,9 +78,12 @@ function Get-GampApacheSetting {
     $service = Get-GampSetting 'apache' 'service' 'gamp-apache' -Config $cfg
     if ($service -notmatch '^[A-Za-z0-9_.-]+$') { throw (New-GampError config_invalid "[apache] service : nom invalide '$service'.") }
     $port = Get-GampIntSetting 'apache' 'http_port' 80 -Config $cfg
+    $httpsPort = Get-GampIntSetting 'apache' 'https_port' 443 -Config $cfg
+    if ($httpsPort -eq $port) { throw (New-GampError config_invalid "[apache] http_port et https_port doivent être différents ($port).") }
     [pscustomobject]@{
-        Branch   = Get-GampSetting 'apache' 'branch' 'latest' -Config $cfg
-        HttpPort = $port
+        Branch    = Get-GampSetting 'apache' 'branch' 'latest' -Config $cfg
+        HttpPort  = $port
+        HttpsPort = $httpsPort
         Allow    = $allow
         Service  = $service
         Modules  = [string[]] (ConvertTo-GampList (Get-GampSetting @('apache', 'modules') 'enabled' '' -Config $cfg))
@@ -96,6 +105,14 @@ function Get-GampApacheModuleList {
     , $list.ToArray()
 }
 
+# Lignes Listen d'un port : boucle locale seulement si [apache] allow = local (ni réseau, ni alerte du pare-feu).
+function Get-GampApacheListen {
+    param([Parameter(Mandatory)] $Settings, [Parameter(Mandatory)][int] $Port, [string] $Protocol)
+    $suffix = if ($Protocol) { " $Protocol" } else { '' }
+    if (@($Settings.Allow | Where-Object { $_ -ne 'local' }).Count) { "Listen $Port$suffix" }
+    else { "Listen 127.0.0.1:$Port$suffix", "Listen [::1]:$Port$suffix" }
+}
+
 # Contenu des fichiers générés : @{ 'httpd.conf' = texte }. GampConfDir : dossier inclus pour les .conf générés
 # (dossier de préparation pendant le test, dossier définitif ensuite).
 function New-GampApacheConfig {
@@ -103,8 +120,7 @@ function New-GampApacheConfig {
     $q = { param($p) '"' + (ConvertTo-GampSlashPath $p) + '"' }
     # Journal par tube direct (||, sans shell) vers rotatelogs : 15 fichiers de 5 Mo au plus
     $pipe = { param($file) '"||\"' + (ConvertTo-GampSlashPath (Join-Path $Paths.Dir 'bin\rotatelogs.exe')) + '\" -n 15 \"' + (ConvertTo-GampSlashPath $file) + '\" 5M"' }
-    # Accès local seulement : écoute sur la boucle locale, ni exposé au réseau ni alerte du pare-feu Windows
-    $listen = if (@($Settings.Allow | Where-Object { $_ -ne 'local' }).Count) { "Listen $($Settings.HttpPort)" } else { "Listen 127.0.0.1:$($Settings.HttpPort)", "Listen [::1]:$($Settings.HttpPort)" }
+    $listen = Get-GampApacheListen $Settings $Settings.HttpPort
     $require = foreach ($a in $Settings.Allow) { if ($a -eq 'local') { '    Require local' } else { "    Require ip $a" } }
     $lines = @(
         '# Généré par gamp : ne pas modifier, ce fichier est réécrit par "gamp apache config".'
@@ -184,6 +200,7 @@ function Update-GampApacheConfig {
     foreach ($d in $Paths.ConfDir, $Paths.GampConfDir, $Paths.UserConfDir, $Paths.VhostsDir, $Paths.Logs, $Paths.Www) {
         if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
     }
+    foreach ($name in $script:GampApachePrepare.Keys) { & $script:GampApachePrepare[$name] $Paths $settings }
     $staging = Join-Path $Paths.ConfDir '.staging'
     if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
     New-Item -ItemType Directory -Path (Join-Path $staging 'gamp') -Force | Out-Null
@@ -232,12 +249,17 @@ function Assert-GampApacheServiceOurs {
     if (-not $Info.ours) { throw (New-GampError error "Le service $($Info.name) n'a pas été installé par gamp pour cet Apache : gamp n'y touche pas. Changer [apache] service ou le supprimer à la main.") }
 }
 
-# Le port HTTP doit être libre, ou déjà pris par cet Apache.
+# Les ports d'Apache (HTTP, et HTTPS s'il est actif) doivent être libres, ou déjà pris par cet Apache.
 function Assert-GampApachePortFree {
-    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)][int] $Port, [string] $Service)
-    $owner = Get-GampPortOwner $Port
-    if ($owner -and $owner.pid -notin @(Get-GampApacheProcess $Paths $Service | ForEach-Object Id)) {
-        throw (New-GampError port_in_use "Le port $Port est déjà utilisé par $($owner.name) (PID $($owner.pid), $($owner.path)). Arrêter ce programme ou changer [apache] http_port." $owner)
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings)
+    $ports = [ordered]@{ http_port = $Settings.HttpPort }
+    if (Test-GampHttpsActive) { $ports.https_port = $Settings.HttpsPort }
+    $ours = @(Get-GampApacheProcess $Paths $Settings.Service | ForEach-Object Id)
+    foreach ($k in $ports.Keys) {
+        $owner = Get-GampPortOwner $ports[$k]
+        if ($owner -and $owner.pid -notin $ours) {
+            throw (New-GampError port_in_use "Le port $($ports[$k]) est déjà utilisé par $($owner.name) (PID $($owner.pid), $($owner.path)). Arrêter ce programme ou changer [apache] $k." $owner)
+        }
     }
 }
 
@@ -252,7 +274,7 @@ function Start-GampApacheService {
     $info = Get-GampApacheServiceInfo $Paths $Settings.Service
     Assert-GampApacheServiceOurs $info
     if ($info.state -eq 'running') { return 'already' }
-    Assert-GampApachePortFree $Paths $Settings.HttpPort $Settings.Service
+    Assert-GampApachePortFree $Paths $Settings
     try { Start-Service -Name $Settings.Service -ErrorAction Stop -WarningAction SilentlyContinue }
     catch {
         throw (New-GampError error "Le service $($Settings.Service) n'a pas démarré : $($_.Exception.Message)" ([ordered]@{ errorLog = Get-GampLogTail $Paths.ErrorLog }))

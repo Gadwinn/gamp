@@ -141,6 +141,33 @@ function Set-GampIniValue {
     'created'
 }
 
+# Retire une option active d'une section ; renvoie $true si une ligne a été retirée.
+function Remove-GampIniValue {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]] $Lines,
+        [Parameter(Mandatory)][string[]] $Section,
+        [Parameter(Mandatory)][string] $Key
+    )
+    $entries = @(Read-GampIniLine $Lines.ToArray())
+    $found = @($entries | Where-Object { $_.Type -eq 'option' -and (Test-GampIniSameSection $_.Section $Section) -and $_.Key -ceq $Key } | Sort-Object Index -Descending)
+    foreach ($e in $found) { $Lines.RemoveAt($e.Index) }
+    [bool] $found.Count
+}
+
+# Retire une section entière (en-tête et lignes jusqu'à la section suivante, ligne vide qui suit comprise).
+function Remove-GampIniSection {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]] $Lines,
+        [Parameter(Mandatory)][string[]] $Section
+    )
+    $bounds = Find-GampIniSection @(Read-GampIniLine $Lines.ToArray()) $Section
+    if (-not $bounds) { return $false }
+    $last = $bounds.Last
+    if ($last + 1 -lt $Lines.Count -and $Lines[$last + 1].Trim() -eq '') { $last++ }
+    $Lines.RemoveRange($bounds.Header, $last - $bounds.Header + 1)
+    $true
+}
+
 # Ajoute au fichier utilisateur, en commentaire, les options et sections du modèle qui lui manquent
 # (avec les lignes de documentation qui les précèdent). Les valeurs de l'utilisateur ne sont jamais modifiées.
 function Sync-GampIniFromTemplate {

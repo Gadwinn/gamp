@@ -86,7 +86,7 @@ Describe 'Apache installé et démarré' -Tag 'Integration' {
         $script:port = 18000 + (Get-Random -Maximum 1000)
         while (Get-GampPortOwner $port) { $script:port++ }
         $script:service = "gamp-apache-test-$(Get-Random)"
-        Set-TestIni "[apache]`r`nhttp_port = $port`r`nservice = $service`r`n"
+        Set-TestIni "[apache]`r`nhttp_port = $port`r`nhttps_port = $($port + 1000)`r`nservice = $service`r`n"
         New-Item -ItemType Directory -Path (Join-Path $root 'www') -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $root 'www\index.html') -Value 'gamp ok'
     }
