@@ -86,3 +86,13 @@ function ConvertTo-GampCommandInfo {
         examples      = @($Command.Examples)
     }
 }
+
+# Appelle le gestionnaire d'une autre commande (commandes globales : start, status...) avec ses valeurs par défaut.
+function Invoke-GampCommandHandler {
+    param([Parameter(Mandatory)][string] $Name, [System.Collections.IDictionary] $Params = @{}, $Context)
+    $c = Get-GampCommand $Name
+    if (-not $c) { throw (New-GampError internal "Commande inconnue : $Name") }
+    $p = ConvertTo-GampParameter $c @()
+    foreach ($k in $Params.Keys) { $p[$k] = $Params[$k] }
+    & $c.Handler $p $Context
+}

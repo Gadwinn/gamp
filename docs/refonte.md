@@ -54,6 +54,8 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | PHP en ligne de commande | `bin/php/current` = lien de dossier (jonction) vers la branche par défaut, réorienté par `gamp php use` : `php` reste un vrai `php.exe`, le PATH n'est jamais réécrit ; PATH **utilisateur** complété une seule fois, par l'assistant d'installation ou une commande explicite |
 | Extensions PHP hors noyau | une seule source : `downloads.php.net/~windows/pecl/releases/<ext>/<version>/` (vérifié le 2026-12-10 : xdebug, imagick, apcu, redis, ssh2, pdo_sqlsrv, sqlsrv, opentelemetry ont tous un build 8.6 NTS vs18 x64) ; pas de PhpManager ; étape 4 découpée en 4a (PHP, `php.ini`, extensions livrées, Xdebug, cacert, fcgid) et 4b (autres extensions) |
 | Branche git | toute la refonte sur `feature/gamp-core` jusqu'au bout ; nettoyage des anciens `.bat` à la fin (migration 0001) |
+| AGENTS.md | règles écrites à la main (ce que `help` ne dit pas) + **index complet des commandes généré** depuis le registre (`tools/Update-AgentsMd.ps1`, un test échoue s'il n'est plus à jour) ; 2026-12-11 : une liste partielle pousserait l'IA à ne pas appeler `help` |
+| PATH | `gamp path install` ajoute au PATH **utilisateur** la racine de gamp (commande `gamp`), `bin/php/current` et `bin/mariadb/current/bin` (2026-12-11) |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
 ## Recommandations en attente de validation
@@ -235,6 +237,14 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - Commandes : `mailpit install` (installe ou met à jour, refusé si Mailpit tourne), `mailpit run`, `mailpit status`.
   - Lancement : `--listen` et `--smtp` sur 127.0.0.1 (par défaut Mailpit écoute sur toutes les interfaces : alerte du pare-feu, mails lisibles depuis le réseau), `--database tmp/mailpit.db`, `--max`, `--smtp-auth-accept-any --smtp-auth-allow-insecure` (un `MAILER_DSN` avec identifiants marche tel quel).
   - Testé : SMTP avec `AUTH PLAIN`, mail gardé après redémarrage (5 tests, dont 2 `Integration`) ; `mail()` de PHP 8.6 reçu par Mailpit 1.35.0 sans réglage.
+
+- **Étape 8 (commandes globales)** : fait (testé par Willy le 2026-12-11 : `install` en mode questions, une seule fenêtre UAC pour les deux services et le HTTPS, démarrage, `status`, `doctor`, `upgrade --dry-run`, `log`, `path`, `stop`).
+  - `AGENTS.md` : règles + index généré des 72 commandes ; `tests/Agents.Tests.ps1` vérifie qu'il est à jour.
+  - Commandes : `install` (guidé ; `install system` pour les étapes administrateur), `status`, `start|stop|restart` (services Apache et MariaDB ; composant sans service signalé, pas en erreur), `upgrade [composant] [--dry-run]`, `log apache|access|php|mariadb [--lines] [--branch] [--follow]`, `path status|install|remove`, `doctor [--fix]`.
+  - `install` : questions en console pour ce qui n'est pas en option ; sans console, Apache + dernière branche de PHP + options données ; rejouable (déjà installé = sauté, mises à jour par `upgrade`) ; une fenêtre UAC pour services + HTTPS, plus une avant si le runtime Visual C++ manque (Apache, PHP et MariaDB ne s'installent pas sans).
+  - `doctor` : configuration, runtime, `httpd -t`, services (absents, étrangers, arrêtés), ports pris par un autre programme (nommé), `php.ini`, jonctions `current`, `php-cgi` orphelins, CA et certificat, ports de Mailpit, PATH (dossiers absents, autre `php.exe`/`mariadb.exe` trouvé avant) ; `--fix` : orphelins arrêtés, jonctions refaites.
+  - PATH : écrit dans `HKCU\Environment` en gardant le type `REG_EXPAND_SZ` (les `%...%` restent intacts), ajouts en fin de liste, puis message `WM_SETTINGCHANGE` (nouvelles consoles).
+  - Constaté sur le poste de Willy : `php.exe` et `mariadb.exe` de l'ancien `C:\gamp` passent avant (PATH du système) : à nettoyer par la migration 0001 ; `doctor` les signale.
 
 ## Plan (après validation)
 

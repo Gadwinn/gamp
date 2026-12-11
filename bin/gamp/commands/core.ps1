@@ -12,6 +12,17 @@ function Format-GampUsage {
     $parts -join ' '
 }
 
+# Index de toutes les commandes en Markdown (bloc généré de AGENTS.md : tools/Update-AgentsMd.ps1).
+function Format-GampCommandIndex {
+    foreach ($c in (Get-GampCommand | Sort-Object Name)) {
+        $flags = @()
+        if ($c.ReadOnly) { $flags += 'lecture seule' }
+        if ($c.RequiresAdmin) { $flags += 'admin' }
+        $suffix = if ($flags.Count) { " *($($flags -join ', '))*" } else { '' }
+        "- ``$(Format-GampUsage $c)`` : $($c.Summary)$suffix"
+    }
+}
+
 Register-GampCommand -Name 'help' -ReadOnly `
     -Summary 'Liste les commandes ou décrit une commande' `
     -Description 'Sans argument : toutes les commandes. Avec --json : description complète (paramètres, droits) pour les scripts et les agents.' `
