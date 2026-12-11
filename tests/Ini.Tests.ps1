@@ -123,7 +123,7 @@ Describe 'gamp.ini.dist' {
         $c = ConvertFrom-GampIni $dist -IncludeCommented
         $c.php.default | Should -Be 'latest'
         $c.php.ini.memory_limit | Should -Be '512M'
-        $c.mariadb.branch | Should -Be 'lts'
+        $c.mariadb.default | Should -Be 'latest'
         $c.Contains('sites') | Should -BeTrue
     }
     It "n'a aucune option active (toutes les valeurs par défaut sont commentées)" {

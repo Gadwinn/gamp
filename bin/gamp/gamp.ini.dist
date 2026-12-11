@@ -101,10 +101,27 @@
 ; ----------------------------------------------------------------------------
 ; MariaDB (optionnel)
 ; ----------------------------------------------------------------------------
+; gamp mariadb install [branche] installe la dernière LTS (ou une branche : 11.8) ; plusieurs branches
+; peuvent être installées, une seule tourne (gamp mariadb use <branche>).
 [mariadb]
-; Branche installée par défaut : lts (dernière LTS), latest, ou une branche précise (11.8)
-;branch = lts
+; Branche active : latest (la plus récente installée) ou une branche précise (11.8)
+;default = latest
 ;port = 3306
+; Nom du service Windows de MariaDB
+;service = gamp-mariadb
+; Compte utilisé par gamp (sauvegardes, gamp db) et par le client mariadb des branches de gamp.
+; Mot de passe de root à la création d'une base neuve ; le changer avec : gamp mariadb password <nouveau>
+;user = root
+;password = root
+
+; Directives écrites dans le my.ini de chaque branche, section [mysqld] (gamp mariadb config pour l'appliquer).
+; Toute directive du serveur est acceptée ; valeur vide pour retirer une directive par défaut.
+; datadir, port, bind-address (127.0.0.1) et log-error sont réglés par gamp.
+; Pour une seule branche : section [mariadb.ini."11.8"].
+[mariadb.ini]
+;innodb_buffer_pool_size = 512M
+;innodb_flush_log_at_trx_commit = 2
+;max_allowed_packet = 256M
 
 ; ----------------------------------------------------------------------------
 ; PostgreSQL (optionnel)
@@ -126,3 +143,5 @@
 [backup]
 ; Dossier des sauvegardes, relatif à la racine de gamp ou absolu
 ;dir = dumps
+; Nombre de jours gardés (un dossier par jour : dumps/mariadb/aaaa-mm-jj)
+;keep_days = 7

@@ -1,14 +1,16 @@
 # Outils système : programmes externes, archives zip, ports, services Windows.
 
 # Lance un programme et attend sa fin ; renvoie @{ ExitCode; Stdout; Stderr }. Arguments passés un par un (pas de problème de guillemets).
+# Encoding : encodage des sorties du programme (UTF-8 pour le client MariaDB), sinon celui de la console.
 function Invoke-GampNative {
-    param([Parameter(Mandatory)][string] $FilePath, [string[]] $Arguments = @(), [string] $WorkingDirectory)
+    param([Parameter(Mandatory)][string] $FilePath, [string[]] $Arguments = @(), [string] $WorkingDirectory, [Text.Encoding] $Encoding)
     $psi = [Diagnostics.ProcessStartInfo]::new($FilePath)
     foreach ($a in $Arguments) { $psi.ArgumentList.Add($a) }
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
+    if ($Encoding) { $psi.StandardOutputEncoding = $Encoding; $psi.StandardErrorEncoding = $Encoding }
     if ($WorkingDirectory) { $psi.WorkingDirectory = $WorkingDirectory }
     try { $p = [Diagnostics.Process]::Start($psi) }
     catch { throw (New-GampError error "Impossible de lancer $FilePath : $($_.Exception.Message)" ([ordered]@{ path = $FilePath })) }

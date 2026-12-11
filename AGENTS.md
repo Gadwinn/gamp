@@ -56,3 +56,11 @@ Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s
 - Tout dossier `www/<dossier>` est servi en `http://<dossier>.localhost` (et `http://localhost/<dossier>/`), sans configuration.
 - `gamp site list` : sites, adresses, branche PHP. `gamp site set <dossier> php 7.4` (branche du site), `gamp site set <dossier> root public` (sous-dossier servi) ; valeur `""` pour retirer un réglage ; `gamp site remove <dossier>` retire ses réglages (jamais le dossier).
 - HTTPS : `gamp https install` (admin, une fois) ; `gamp https status`. Un nouveau dossier passe en HTTPS au prochain `gamp apache restart`.
+
+## MariaDB
+
+- `gamp mariadb status` / `gamp mariadb list` : branche active, version, état. `gamp mariadb install [branche]` installe (LTS par défaut) ou met à jour une branche ; `gamp mariadb use <branche> [--migrate]`.
+- Démarré par le service (`gamp mariadb start|stop|restart`) ou au premier plan (`gamp mariadb run`). Écoute sur `127.0.0.1`, port `[mariadb] port` (3306).
+- Compte : `[mariadb] user` / `password` (root / root par défaut). Changer le mot de passe avec `gamp mariadb password <nouveau>`, jamais avec SQL seul (gamp.ini ne suivrait pas). Ne pas modifier `my.ini` : il est généré depuis `[mariadb.ini]` (`gamp mariadb config`).
+- SQL : `gamp db query "<sql>" --db <base> --json` est en lecture seule (compte `gamp_ro`, refusé par le serveur sinon) : à préférer pour lire. `gamp db exec` pour écrire. `gamp db list|create|drop` ; `db drop --dry-run` d'abord.
+- Sauvegardes : `gamp backup [base...]` écrit `dumps/mariadb/<aaaa-mm-jj>/` (7 jours gardés) ; `gamp restore <base> [--date aaaa-mm-jj] [--force]`, `gamp restore --users`. `db drop` et `restore --force` copient d'abord la base dans le dossier du jour.

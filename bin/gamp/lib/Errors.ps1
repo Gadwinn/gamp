@@ -11,6 +11,7 @@ $script:GampExitCodes = [ordered]@{
     source_invalid      = 1
     vcredist_required   = 1
     port_in_use         = 1
+    sql_error           = 1
     usage               = 2
     unknown_command     = 2
     unknown_option      = 2
