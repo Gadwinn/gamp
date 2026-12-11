@@ -85,7 +85,8 @@ function Get-GampPhpBuildVs {
 function Get-GampPhpIniDirective {
     param([Parameter(Mandatory)][string] $Branch, $Config)
     if (-not $Config) { $Config = Get-GampConfig }
-    $out = [ordered]@{}
+    # mail() (SMTP sous Windows) va vers Mailpit ([mailpit] smtp_port) ; [php.ini] peut le remplacer
+    $out = [ordered]@{ SMTP = '127.0.0.1'; smtp_port = [string] (Get-GampMailpitSetting $Config).SmtpPort }
     foreach ($segments in @(@('php', 'ini'), @('php', 'ini', $Branch))) {
         $node = Get-GampConfigNode $Config $segments
         if ($node -isnot [System.Collections.IDictionary]) { continue }

@@ -64,3 +64,9 @@ Une commande `requiresAdmin` relance gamp en administrateur : une fenêtre UAC s
 - Compte : `[mariadb] user` / `password` (root / root par défaut). Changer le mot de passe avec `gamp mariadb password <nouveau>`, jamais avec SQL seul (gamp.ini ne suivrait pas). Ne pas modifier `my.ini` : il est généré depuis `[mariadb.ini]` (`gamp mariadb config`).
 - SQL : `gamp db query "<sql>" --db <base> --json` est en lecture seule (compte `gamp_ro`, refusé par le serveur sinon) : à préférer pour lire. `gamp db exec` pour écrire. `gamp db list|create|drop` ; `db drop --dry-run` d'abord.
 - Sauvegardes : `gamp backup [base...]` écrit `dumps/mariadb/<aaaa-mm-jj>/` (7 jours gardés) ; `gamp restore <base> [--date aaaa-mm-jj] [--force]`, `gamp restore --users`. `db drop` et `restore --force` copient d'abord la base dans le dossier du jour.
+
+## Mailpit
+
+- Capture les mails envoyés en local (rien ne part réellement) : `gamp mailpit install`, puis `gamp mailpit run` (premier plan, Ctrl+C) ; mails sur `http://localhost:8025`, API `http://localhost:8025/api/v1/messages`.
+- PHP `mail()` y envoie sans réglage ; frameworks : `MAILER_DSN=smtp://127.0.0.1:1025` (identifiants quelconques acceptés).
+- `gamp mailpit status --json` : lancé ou non, ports (`[mailpit] smtp_port`, `http_port`).

@@ -39,7 +39,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | CI | GitHub Actions sur runner Windows (admin) : Pester, tests d'intégration (service, fcgid, mise à jour par dézippage), release du zip sur tag ; `.githooks/post-merge` remplacé (ou gardé pour des tests locaux) |
 | Sites | catch-all `<dossier>.localhost` + `[sites.<dossier>]` dans `gamp.ini` (`php`, `root`) ; **pas de détection automatique de `public/`** (2026-12-10 : trop de mécanique pour peu, `root = public` ou un `.htaccess` suffisent) ; commandes `site list|set|remove` (pas de `site add` : créer le dossier suffit) ; domaines « style prod » (fichier hosts) reportés |
 | Redis | **non proposé** (pas de build Windows officiel, pas indispensable) |
-| Mailpit | `gamp mailpit` au premier plan (fenêtre ouverte tant qu'on l'utilise, Ctrl+C pour arrêter), pas de service Windows ; PHP en SMTP `localhost:1025` |
+| Mailpit | `gamp mailpit run` au premier plan (fenêtre ouverte tant qu'on l'utilise, Ctrl+C pour arrêter), pas de service Windows ; pas de raccourci `gamp mailpit` seul (2026-12-11 : même forme que `apache run` / `mariadb run`) ; écoute sur 127.0.0.1 seulement ; mails gardés entre deux lancements dans `tmp/mailpit.db` (`[mailpit] max`, 500) ; identifiants SMTP quelconques acceptés ; PHP : `SMTP = 127.0.0.1` et `smtp_port` de `[mailpit]` dans chaque `php.ini` |
 | Nommage | `gamp self-update` (gamp lui-même, depuis les releases GitHub) ; `gamp upgrade [composant]` (Apache, PHP, MariaDB) : commande globale de l'étape 8 qui enchaîne les `install` ; mise à jour d'un composant = relancer son `install` (dernier correctif de la branche), pareil pour Apache, PHP et MariaDB (2026-12-11) |
 | Dossiers par branche | `<composant>-<branche>` partout (`apache-2.4`, `php-8.6`, `mariadb-11.8`, `postgresql-17`) ; les `php8.x` existants sont renommés par la migration ; mise à jour de correctif sur place sans toucher à ce qui appartient à l'utilisateur (données MariaDB) ; `php.ini` et `my.ini` sont générés depuis `gamp.ini` |
 | Bases de données | données dans le dossier de branche (`mariadb-11.8/data`) ; plusieurs branches installées possibles mais **une seule active à la fois** (même port, `gamp mariadb use <branche>`) ; plusieurs en parallèle = YAGNI |
@@ -230,6 +230,11 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - Sauvegarde : `mariadb-dump --single-transaction --routines --triggers --events --hex-blob --databases <base>` (le fichier recrée la base avec son jeu de caractères), comptes par `--system=users --insert-ignore` (`CREATE USER IF NOT EXISTS` : restaurer ne touche pas aux comptes existants).
   - Testé (dossier à espaces, port 13306, sans service) : install 12.3 puis 11.8, `use`, `--migrate` 11.8 → 12.3, `remove`, mot de passe avec `"` et `\`, sauvegarde, `--max-age`, restauration, `db drop`, mise à jour sur place ; 15 tests (unitaires + `Integration`).
   - Reste : reprise du MariaDB 10.11 de `C:\gamp` (migration 0001, étape 10 : son mot de passe root devra être dans `[mariadb] password`).
+
+- **Étape 7 (Mailpit)** : fait (testé par Willy le 2026-12-11).
+  - Commandes : `mailpit install` (installe ou met à jour, refusé si Mailpit tourne), `mailpit run`, `mailpit status`.
+  - Lancement : `--listen` et `--smtp` sur 127.0.0.1 (par défaut Mailpit écoute sur toutes les interfaces : alerte du pare-feu, mails lisibles depuis le réseau), `--database tmp/mailpit.db`, `--max`, `--smtp-auth-accept-any --smtp-auth-allow-insecure` (un `MAILER_DSN` avec identifiants marche tel quel).
+  - Testé : SMTP avec `AUTH PLAIN`, mail gardé après redémarrage (5 tests, dont 2 `Integration`) ; `mail()` de PHP 8.6 reçu par Mailpit 1.35.0 sans réglage.
 
 ## Plan (après validation)
 

@@ -131,11 +131,16 @@
 ;port = 5432
 
 ; ----------------------------------------------------------------------------
-; Mailpit (optionnel) : capture des mails envoyés par PHP
+; Mailpit (optionnel) : capture des mails envoyés en développement, rien ne part réellement.
+; gamp mailpit install, puis gamp mailpit run (Ctrl+C pour arrêter) ; mails sur http://localhost:8025
+; PHP mail() y envoie déjà : SMTP et smtp_port de chaque php.ini suivent smtp_port (gamp php config
+; après l'avoir changé). Frameworks : MAILER_DSN=smtp://127.0.0.1:1025 (identifiants quelconques acceptés).
 ; ----------------------------------------------------------------------------
 [mailpit]
 ;smtp_port = 1025
 ;http_port = 8025
+; Nombre de mails gardés (tmp/mailpit.db), les plus anciens sont supprimés
+;max = 500
 
 ; ----------------------------------------------------------------------------
 ; Sauvegardes (gamp backup)
