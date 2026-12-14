@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Installer Pester
+        shell: pwsh
+        run: Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+
+      - name: Tests
+        shell: pwsh
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests'
+          $c.Run.Exit = $true
+          $c.Filter.ExcludeTag = 'Online', 'Integration'
+          $c.Output.Verbosity = 'Detailed'
+          $c.TestResult.Enabled = $true
+          $c.TestResult.OutputPath = 'test-results.xml'
+          Invoke-Pester -Configuration $c
+
+      # Installation réelle (Apache...) : téléchargement, démarrage, service Windows (runner administrateur)
+      - name: Intégration
+        shell: pwsh
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests'
+          $c.Run.Exit = $true
+          $c.Filter.Tag = 'Integration'
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+
+      # Sources de téléchargement réelles : signale qu'un site a changé, sans bloquer la CI
+      - name: Sources en ligne
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $c = New-PesterConfiguration
+          $c.Run.Path = 'tests'
+          $c.Run.Exit = $true
+          $c.Filter.Tag = 'Online'
+          $c.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $c
+
+      - name: gamp.cmd démarre
+        shell: cmd
+        run: gamp.cmd version --json
+
+  # Tag vX.Y.Z : zip de distribution publié en release GitHub (asset gamp.zip, utilisé par gamp self-update)
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: tests
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Zip
+        shell: pwsh
+        run: ./tools/Build-Release.ps1 -Tag '${{ github.ref_name }}'
+
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Tag avec suffixe (1.2.0-beta.1) : pré-release, ignorée par gamp self-update
+        run: |
+          $pre = @(if ('${{ github.ref_name }}'.Contains('-')) { '--prerelease' })
+          gh release create '${{ github.ref_name }}' dist/gamp.zip --title 'gamp ${{ github.ref_name }}' --generate-notes @pre
