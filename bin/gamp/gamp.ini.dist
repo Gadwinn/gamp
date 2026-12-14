@@ -1,0 +1,152 @@
+; ============================================================================
+; gamp.ini : configuration de gamp
+; ============================================================================
+;
+; Ce fichier est créé à partir de bin/gamp/gamp.ini.dist (la référence, remplacée
+; à chaque mise à jour de gamp). gamp ne modifie jamais vos valeurs ; après une
+; mise à jour, "gamp config sync" ajoute ici les nouvelles options en commentaire.
+;
+; Syntaxe
+;   [section]                 section ; un point crée un sous-niveau : [php.ini]
+;   [sites."exemple.com"]     un nom contenant des points s'écrit entre guillemets
+;   cle = valeur              option active ; la clé est prise telle quelle
+;                             (date.timezone est une seule clé)
+;   ;cle = valeur             option commentée : sa valeur est la valeur par défaut,
+;                             retirez le ; pour la modifier
+;   ; texte                   commentaire (espace après le ;) ou ligne commençant par #
+;   Pas de commentaire en fin de ligne. Listes : valeurs séparées par des virgules.
+;
+; Variables utilisables dans les valeurs
+;   {root}     dossier d'installation de gamp (barres obliques : C:/gamp)
+;   {branch}   branche concernée (ex : 8.6 pour un php.ini)
+;
+; En ligne de commande : gamp config get / gamp config set <section> <cle> <valeur>
+
+; ----------------------------------------------------------------------------
+; Apache
+; ----------------------------------------------------------------------------
+[apache]
+; Branche installée : latest (dernière disponible) ou une branche précise (2.4)
+;branch = latest
+;http_port = 80
+;https_port = 443
+; Qui peut ouvrir les sites : local (ce poste seulement), et/ou des adresses IP ou réseaux
+; séparés par des virgules (ex : local, 192.168.0.0/16 pour le réseau local)
+;allow = local
+; Nom du service Windows d'Apache
+;service = gamp-apache
+
+; Modules Apache chargés en plus de ceux dont gamp a besoin (fcgid, vhost_alias, ssl...).
+; Tout module livré avec Apache est accepté : nom sans préfixe ni extension (mod_headers.so -> headers).
+[apache.modules]
+;enabled = rewrite, headers, expires, deflate
+
+; ----------------------------------------------------------------------------
+; PHP
+; ----------------------------------------------------------------------------
+[php]
+; Branche utilisée par défaut par les sites : latest ou une branche précise (8.2)
+;default = latest
+
+; Directives écrites dans le php.ini de chaque branche installée (gamp php config pour l'appliquer).
+; Toute directive de php.ini est acceptée, même si elle n'est pas listée ici.
+; Pour une seule branche, ajouter une section qui complète celle-ci, exemple :
+;   [php.ini."7.4"]
+;   memory_limit = 256M
+[php.ini]
+;memory_limit = 512M
+;post_max_size = 70M
+;upload_max_filesize = 64M
+;realpath_cache_size = 4096k
+;date.timezone = Europe/Paris
+;error_log = "{root}/logs/php-{branch}_errors.log"
+;upload_tmp_dir = "{root}/tmp"
+;soap.wsdl_cache_dir = "{root}/tmp"
+;opcache.file_cache = "{root}/tmp"
+; Xdebug (si installé : gamp php extension install xdebug) : var_dump et erreurs lisibles (develop), débogage
+; à la demande (debug : extension du navigateur ou XDEBUG_TRIGGER) ; couverture PHPUnit :
+; php -d xdebug.mode=coverage vendor/bin/phpunit
+;xdebug.mode = develop,debug
+;xdebug.start_with_request = trigger
+; Canal de contrôle d'Xdebug 3.5 : sous Windows, il rend PHP jusqu'à 100 fois plus lent (constaté avec 3.5.3)
+;xdebug.control_socket = off
+;curl.cainfo = "{root}/bin/php/cacert.pem"
+;openssl.cafile = "{root}/bin/php/cacert.pem"
+
+; Extensions activées dans chaque branche (celles qui n'existent pas dans une branche sont ignorées).
+; Une extension non livrée avec PHP (xdebug, redis, imagick...) s'installe avec : gamp php extension install <nom>
+; Liste propre à une branche (remplace celle-ci) : section [php.extensions."7.4"], clé enabled.
+[php.extensions]
+;enabled = opcache, curl, exif, fileinfo, gd, gettext, gmp, intl, mbstring, mysqli, odbc, openssl, pdo_mysql, pdo_odbc, pdo_pgsql, pdo_sqlite, sockets, sodium, zip
+
+; ----------------------------------------------------------------------------
+; Sites
+; ----------------------------------------------------------------------------
+; Tout dossier de www/ est accessible sans configuration :
+;   www/site1               -> http(s)://site1.localhost
+;   www/www.exemple.com     -> http(s)://www.exemple.com.localhost
+;   http://localhost/site1/ fonctionne aussi (toujours avec la branche PHP par défaut).
+; Une section par site pour le régler (gamp site set <dossier> <cle> <valeur>), exemple :
+;   [sites."www.exemple.com"]
+;   php = 8.2
+;   root = public
+; php : branche PHP du site ; root : sous-dossier servi (ex : public pour Symfony ou Laravel)
+[sites]
+
+; HTTPS local : gamp https install (une fois, admin) crée une autorité de certification limitée à
+; localhost, *.localhost et aux IP locales, reconnue par Windows, les navigateurs et PHP.
+; Le certificat liste les dossiers de www/ : un nouveau dossier passe en HTTPS au prochain
+; gamp apache start / restart / run.
+
+; ----------------------------------------------------------------------------
+; MariaDB (optionnel)
+; ----------------------------------------------------------------------------
+; gamp mariadb install [branche] installe la dernière LTS (ou une branche : 11.8) ; plusieurs branches
+; peuvent être installées, une seule tourne (gamp mariadb use <branche>).
+[mariadb]
+; Branche active : latest (la plus récente installée) ou une branche précise (11.8)
+;default = latest
+;port = 3306
+; Nom du service Windows de MariaDB
+;service = gamp-mariadb
+; Compte utilisé par gamp (sauvegardes, gamp db) et par le client mariadb des branches de gamp.
+; Mot de passe de root à la création d'une base neuve ; le changer avec : gamp mariadb password <nouveau>
+;user = root
+;password = root
+
+; Directives écrites dans le my.ini de chaque branche, section [mysqld] (gamp mariadb config pour l'appliquer).
+; Toute directive du serveur est acceptée ; valeur vide pour retirer une directive par défaut.
+; datadir, port, bind-address (127.0.0.1) et log-error sont réglés par gamp.
+; Pour une seule branche : section [mariadb.ini."11.8"].
+[mariadb.ini]
+;innodb_buffer_pool_size = 512M
+;innodb_flush_log_at_trx_commit = 2
+;max_allowed_packet = 256M
+
+; ----------------------------------------------------------------------------
+; PostgreSQL (optionnel)
+; ----------------------------------------------------------------------------
+[postgresql]
+;branch = latest
+;port = 5432
+
+; ----------------------------------------------------------------------------
+; Mailpit (optionnel) : capture des mails envoyés en développement, rien ne part réellement.
+; gamp mailpit install, puis gamp mailpit run (Ctrl+C pour arrêter) ; mails sur http://localhost:8025
+; PHP mail() y envoie déjà : SMTP et smtp_port de chaque php.ini suivent smtp_port (gamp php config
+; après l'avoir changé). Frameworks : MAILER_DSN=smtp://127.0.0.1:1025 (identifiants quelconques acceptés).
+; ----------------------------------------------------------------------------
+[mailpit]
+;smtp_port = 1025
+;http_port = 8025
+; Nombre de mails gardés (tmp/mailpit.db), les plus anciens sont supprimés
+;max = 500
+
+; ----------------------------------------------------------------------------
+; Sauvegardes (gamp backup)
+; ----------------------------------------------------------------------------
+[backup]
+; Dossier des sauvegardes, relatif à la racine de gamp ou absolu
+;dir = dumps
+; Nombre de jours gardés (un dossier par jour : dumps/mariadb/aaaa-mm-jj)
+;keep_days = 7
