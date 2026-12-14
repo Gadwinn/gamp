@@ -109,7 +109,7 @@ Register-GampCommand -Name 'version' -ReadOnly `
     -Summary 'Affiche la version de gamp et son environnement' `
     -Handler {
         param($p, $ctx)
-        $version = if (Test-Path -LiteralPath $ctx.Paths.Version) { (Get-Content -LiteralPath $ctx.Paths.Version -Raw).Trim() } else { 'inconnue' }
+        $version = Get-GampVersionText
         [ordered]@{
             version    = $version
             root       = $ctx.Paths.Root

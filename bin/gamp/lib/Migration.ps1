@@ -47,9 +47,10 @@ function Set-GampMigrationDone {
     Save-GampState $state
 }
 
+# Version de gamp : bin/gamp/VERSION, écrit dans le zip de la release (version du tag) ; absent du dépôt git.
 function Get-GampVersionText {
     $file = (Get-GampPath).Version
-    if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw).Trim() } else { '0.0.0' }
+    if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw).Trim() } else { '0.0.0-dev' }
 }
 
 # Lancement : migrations en attente, puis nouvelles options de gamp.ini si la version de gamp a changé.

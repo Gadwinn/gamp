@@ -35,7 +35,7 @@ Describe 'gamp (bout en bout)' {
 
     It 'version renvoie la version et la racine' {
         $r = Invoke-GampProcess $root @('version')
-        $r.Json.data.version | Should -Be '0.1.0-dev'
+        $r.Json.data.version | Should -Be '0.0.0-dev'
         $r.Json.data.root | Should -Be $root
     }
 

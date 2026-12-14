@@ -55,7 +55,7 @@ jobs:
 
   # Tag vX.Y.Z : zip de distribution publié en release GitHub (asset gamp.zip, utilisé par gamp self-update)
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/')
     needs: tests
     runs-on: windows-latest
     permissions:
@@ -71,4 +71,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create '${{ github.ref_name }}' dist/gamp.zip --title 'gamp ${{ github.ref_name }}' --generate-notes
+        # Tag avec suffixe (1.2.0-beta.1) : pré-release, ignorée par gamp self-update
+        run: |
+          $pre = @(if ('${{ github.ref_name }}'.Contains('-')) { '--prerelease' })
+          gh release create '${{ github.ref_name }}' dist/gamp.zip --title 'gamp ${{ github.ref_name }}' --generate-notes @pre

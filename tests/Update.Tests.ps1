@@ -32,7 +32,7 @@ BeforeAll {
 Describe 'Zip de distribution' {
     BeforeAll {
         $script:zip = Join-Path ([IO.Path]::GetTempPath()) "gamp-zip-$([guid]::NewGuid().ToString('N')).zip"
-        if (Test-Path (Join-Path $RepoRoot '.git')) { [void] (& (Join-Path $RepoRoot 'tools\Build-Release.ps1') -Output $zip) }
+        if (Test-Path (Join-Path $RepoRoot '.git')) { [void] (& (Join-Path $RepoRoot 'tools\Build-Release.ps1') -Output $zip -Tag 'v1.2.3') }
     }
     AfterAll { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
 
@@ -43,6 +43,16 @@ Describe 'Zip de distribution' {
         $names | Should -Contain 'bin/gamp/VERSION'
         $names | Should -Contain 'AGENTS.md'
         @($names | Where-Object { $_ -match '^(tests|docs|tools|www|\.github)/' -or $_ -in '.gitignore', '.gitattributes' }) | Should -BeNullOrEmpty
+    }
+
+    It 'version du tag écrite dans bin/gamp/VERSION' -Skip:(-not $hasGit) {
+        $z = [IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            @($z.Entries | Where-Object FullName -eq 'bin/gamp/VERSION').Count | Should -Be 1
+            $r = [IO.StreamReader]::new($z.GetEntry('bin/gamp/VERSION').Open())
+            try { $r.ReadToEnd() | Should -Be "1.2.3`n" } finally { $r.Dispose() }
+        }
+        finally { $z.Dispose() }
     }
 
     It 'dézippé par-dessus une installation : fichiers de l''utilisateur intacts' -Skip:(-not $hasGit) {

@@ -34,5 +34,5 @@ Ancienne installation à base de `.bat` : dézipper par-dessus, puis `gamp migra
 ## Développement
 
 - Tests : Pester 5 (`tests/`), `Integration` et `Online` pour les téléchargements et services réels ; la CI GitHub Actions les lance.
-- Release : mettre la version dans `bin/gamp/VERSION`, pousser un tag `v<version>` ; la CI publie `gamp.zip` (`tools/Build-Release.ps1`).
+- Release : fusionner `develop` dans `main` puis pousser un tag `1.2.3` ; la CI publie `gamp.zip` avec cette version (`tools/Build-Release.ps1`), un tag avec suffixe (`1.2.0-beta.1`) publie une pré-release ; pas de fichier `bin/gamp/VERSION` dans le dépôt (`0.0.0-dev`).
 - Conception et décisions : `docs/refonte.md`.

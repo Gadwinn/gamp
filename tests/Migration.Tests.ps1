@@ -45,7 +45,7 @@ Describe 'État et lancement' {
         $r.Json.warnings | Should -BeNullOrEmpty
         $state = Get-Content (Join-Path $root 'gamp.state.json') -Raw | ConvertFrom-Json -AsHashtable
         $state.migrations['0001'].result | Should -Be 'not-needed'
-        $state.version | Should -Be (Get-Content (Join-Path $root 'bin\gamp\VERSION') -Raw).Trim()
+        $state.version | Should -Be (Get-GampVersionText)
     }
 
     It 'nouvelle version de gamp : options nouvelles ajoutées à gamp.ini en commentaire' {

@@ -17,10 +17,7 @@ gamp gère Apache, PHP, MariaDB et Mailpit sur ce poste Windows. Chaque outil pr
 - Dépannage : gamp_write, command doctor.
 '@
 
-function Get-GampMcpVersion {
-    $file = (Get-GampPath).Version
-    if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw).Trim() } else { '0.0.0' }
-}
+function Get-GampMcpVersion { Get-GampVersionText }
 
 # Outils : @{ Name; Group; Kind = read|write; Commands = @{ label = commande } ; Definition = objet MCP }.
 function Get-GampMcpTool {

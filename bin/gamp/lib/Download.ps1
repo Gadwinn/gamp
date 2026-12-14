@@ -6,7 +6,7 @@ $script:GampWebCache = @{}
 
 function Get-GampUserAgent {
     # User-agent propre : certains sites (Apache Lounge) redirigent celui de PowerShell
-    $version = (Get-Content -LiteralPath (Get-GampPath).Version -Raw).Trim()
+    $version = Get-GampVersionText
     "gamp/$version (+https://github.com/Gadwinn/gamp)"
 }
 
