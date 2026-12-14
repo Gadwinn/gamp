@@ -251,6 +251,14 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - Rendu sans clignotement : écran alternatif, curseur en haut, chaque ligne réécrite (`ESC[K`) en une seule écriture (mode synchronisé 2026) ; souris : entrée VT + SGR 1006, appui seul (le relâchement doublait les clics du prototype).
   - Processus enfant : entrée fermée, donc `install` sans questions (les cases du formulaire font foi) et pas de mode guidé de téléchargement (`download_failed` affiché) ; Ctrl+C lu comme une touche (plus de question de `cmd.exe`).
   - Registre : `-Foreground` (run, `db shell` ; `Foreground` sur un paramètre : `log --follow`) et `Choices` (branches installées, sites, bases lues sur le disque) ; `/?` en plus de `-h` ; `gamp php` liste les commandes du groupe.
+- **Étape 9b (MCP)** : fait ; testé par Willy dans Claude Desktop le 2026-12-14 (outils listés, état, extensions, création de base et service MariaDB avec UAC, lecture de table). Reste : un `install` long.
+  - `commands/mcp.ps1`, `gamp mcp` : stdio, une ligne JSON par message ; révision **2026-07-28** (`server/discover`, version dans `_meta`, `-32022` pour une version inconnue) et anciennes (`initialize` 2024-11-05 à 2025-11-25, `ping`).
+  - 24 outils : `<groupe>_read` / `<groupe>_write` pour chaque groupe du menu (`gamp_*` pour Général), arguments `command` (enum) + `arguments` (paramètres par nom) ; description générée (résumés, paramètres, admin) ; `readOnlyHint` sur les outils de lecture ; commandes au premier plan exclues.
+  - Chaque appel lance `gamp <commande> --json` dans un processus caché (comme le menu) : `structuredContent` = enveloppe, `isError` = `!ok` ; UAC sur l'écran pour les commandes admin.
+  - Configuration de Claude Desktop : `pwsh -NoProfile -ExecutionPolicy Bypass -File <racine>\bin\gamp\gamp.ps1 mcp` (un client Node refuse de lancer un `.cmd` sans shell).
+  - `gamp mcp install|remove [--config]` écrit cette entrée (`mcpServers.gamp`) dans `claude_desktop_config.json` : installeur classique (`%APPDATA%\Claude`) ou Microsoft Store (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, ou `%LOCALAPPDATA%\Claude-Data\claude_*` constaté chez Willy) ; reste du fichier gardé, copie `.bak-gamp-<date>`, JSON illisible refusé. Groupe « Claude Desktop » du menu, question de `gamp install` (`--claude`) si Claude Desktop est présent ; absent des outils MCP.
+  - Limites : appels traités un par un, annulation ignorée ; un `install` long peut dépasser le délai du client (à vérifier).
+
 
 
 ## Plan (après validation)

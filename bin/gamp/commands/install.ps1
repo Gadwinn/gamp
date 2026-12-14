@@ -58,7 +58,7 @@ Register-GampCommand -Name 'install system' -RequiresAdmin `
     -Format { param($d) foreach ($k in $d.Keys) { "${k} : fait" } }
 
 Register-GampCommand -Name 'install' `
-    -Summary 'Installation guidée : Apache, PHP, MariaDB, Mailpit, services, HTTPS, PATH' `
+    -Summary 'Installation guidée : Apache, PHP, MariaDB, Mailpit, services, HTTPS, PATH, Claude Desktop' `
     -Description 'En console, pose les questions qui ne sont pas données en option. Sans console (--json, script, IA), seules les options comptent : Apache et la dernière branche de PHP par défaut. Rejouable : ce qui est déjà installé est sauté (mises à jour : gamp upgrade).' `
     -Parameters @(
         @{ Name = 'php'; Description = 'Branches de PHP séparées par des virgules (défaut : latest)' }
@@ -67,8 +67,9 @@ Register-GampCommand -Name 'install' `
         @{ Name = 'services'; Type = 'switch'; Description = 'Services Windows d''Apache et MariaDB, puis démarrage (admin)' }
         @{ Name = 'https'; Type = 'switch'; Description = 'HTTPS local (admin)' }
         @{ Name = 'path'; Type = 'switch'; Description = 'Ajouter gamp, php et mariadb au PATH de l''utilisateur' }
+        @{ Name = 'claude'; Type = 'switch'; Description = 'Brancher gamp à Claude Desktop (serveur MCP)' }
     ) `
-    -Examples @('gamp install', 'gamp install --php 8.6,8.2 --mariadb --mailpit --services --https --path --json') `
+    -Examples @('gamp install', 'gamp install --php 8.6,8.2 --mariadb --mailpit --services --https --path --claude --json') `
     -Handler {
         param($p, $ctx)
         $interactive = Test-GampInteractive $ctx.Globals
@@ -85,6 +86,8 @@ Register-GampCommand -Name 'install' `
         $wantServices = & $ask 'services' 'Créer les services Windows (démarrage avec Windows, une fenêtre UAC) ?'
         $wantHttps = & $ask 'https' 'Activer le HTTPS local (même fenêtre UAC) ?'
         $wantPath = & $ask 'path' 'Ajouter gamp, php et mariadb au PATH ?'
+        # Question posée seulement si Claude Desktop est installé
+        $wantClaude = if ((Test-GampOptionGiven $ctx.Arguments 'claude') -or @(Get-GampClaudeDesktopConfigCandidate).Count) { & $ask 'claude' 'Brancher gamp à Claude Desktop ?' } else { $false }
 
         $done = [ordered]@{}
         if (-not (Get-GampVcRedistInfo).installed) {
@@ -125,6 +128,7 @@ Register-GampCommand -Name 'install' `
             $done.system = Invoke-GampAdminStep $flags $ctx
         }
         if ($wantPath) { $done.path = (Invoke-GampCommandHandler 'path install' -Context $ctx).changed }
+        if ($wantClaude) { $done.claude = (Invoke-GampCommandHandler 'mcp install' -Context $ctx).changed }
         if ($wantServices) {
             & $say 'Démarrage...'
             $done.start = Invoke-GampServiceAction 'start' $ctx

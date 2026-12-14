@@ -37,7 +37,7 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - **Sites** : tout dossier `www/<dossier>` est servi en `http(s)://<dossier>.localhost` sans configuration ; un nouveau dossier passe en HTTPS au prochain `gamp apache restart`. `gamp site remove` ne supprime jamais le dossier.
 - **MariaDB** : lire avec `gamp db query` (compte en lecture seule, l'écriture est refusée par le serveur) ; écrire avec `gamp db exec`. `db drop --dry-run` d'abord ; `db drop` et `restore --force` copient la base dans `dumps/mariadb/<aaaa-mm-jj>/` avant. Mot de passe : seulement par `gamp mariadb password` (gamp.ini et my.ini suivent). Écoute sur `127.0.0.1`, port `[mariadb] port`.
 - **Mailpit** : rien ne part réellement ; PHP `mail()` y envoie sans réglage, frameworks : `MAILER_DSN=smtp://127.0.0.1:1025`. Mails lisibles par l'API `http://localhost:8025/api/v1/messages`.
-- **Au premier plan** (`apache run`, `mariadb run`, `mailpit run`, `db shell`, `log --follow`) : la commande ne rend pas la main avant Ctrl+C ; la lancer en arrière-plan. `gamp menu` (et `gamp` sans argument dans une console) est le menu pour les humains : jamais pour un agent.
+- **Au premier plan** (`apache run`, `mariadb run`, `mailpit run`, `db shell`, `log --follow`) : la commande ne rend pas la main avant Ctrl+C ; la lancer en arrière-plan. `gamp menu` (et `gamp` sans argument dans une console) est le menu pour les humains : jamais pour un agent. `gamp mcp` est le serveur MCP, lancé par le client MCP (Claude Desktop) : jamais à la main.
 
 ## Toutes les commandes
 
@@ -71,7 +71,7 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - `gamp https install` : Active le HTTPS local : CA gamp reconnue par Windows et les navigateurs *(admin)*
 - `gamp https remove` : Retire la CA locale de gamp (Windows, PHP) et le certificat d'Apache *(admin)*
 - `gamp https status` : État du HTTPS local : CA, confiance de Windows, certificat d'Apache *(lecture seule)*
-- `gamp install [--php <string>] [--mariadb] [--mailpit] [--services] [--https] [--path]` : Installation guidée : Apache, PHP, MariaDB, Mailpit, services, HTTPS, PATH
+- `gamp install [--php <string>] [--mariadb] [--mailpit] [--services] [--https] [--path] [--claude]` : Installation guidée : Apache, PHP, MariaDB, Mailpit, services, HTTPS, PATH, Claude Desktop
 - `gamp install system [--vcredist] [--apache-service] [--mariadb-service] [--https]` : Étapes administrateur de gamp install : services Apache et MariaDB, HTTPS local *(admin)*
 - `gamp log <name> [--lines <int>] [--branch <string>] [--follow]` : Dernières lignes d'un journal (Apache, accès, PHP, MariaDB) *(lecture seule)*
 - `gamp mailpit install [version] [--force]` : Installe ou met à jour Mailpit
@@ -90,6 +90,9 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - `gamp mariadb status` : État de MariaDB : branche active, service, port *(lecture seule)*
 - `gamp mariadb stop` : Arrête le service MariaDB
 - `gamp mariadb use <branch> [--migrate] [--force]` : Change la branche active de MariaDB
+- `gamp mcp` : Serveur MCP (stdio) pour Claude Desktop et les autres clients MCP
+- `gamp mcp install [--config <string>]` : Branche gamp à Claude Desktop (serveur MCP gamp dans sa configuration)
+- `gamp mcp remove [--config <string>]` : Débranche gamp de Claude Desktop (retire le serveur MCP gamp de sa configuration)
 - `gamp menu [--no-mouse]` : Menu interactif : toutes les commandes à la souris ou au clavier (gamp sans argument)
 - `gamp path install` : Ajoute gamp, php et mariadb au PATH de l'utilisateur
 - `gamp path remove` : Retire du PATH de l'utilisateur les dossiers ajoutés par gamp

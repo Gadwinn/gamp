@@ -4,12 +4,12 @@
 
 $script:GampMenuLabels = [ordered]@{
     general = 'Général'; apache = 'Apache'; php = 'PHP'; mariadb = 'MariaDB'; db = 'Bases'; site = 'Sites'; https = 'HTTPS'
-    mailpit = 'Mailpit'; config = 'Configuration'; path = 'PATH'; download = 'Téléchargements'; vcredist = 'Visual C++'
+    mailpit = 'Mailpit'; config = 'Configuration'; path = 'PATH'; download = 'Téléchargements'; vcredist = 'Visual C++'; mcp = 'Claude Desktop'
 }
 # Commandes rangées ailleurs que sous leur premier mot.
 $script:GampMenuMove = @{ backup = 'db'; restore = 'db'; 'admin check' = 'general' }
 $script:GampMenuGeneralOrder = @('status', 'start', 'stop', 'restart', 'doctor', 'upgrade', 'log', 'install', 'install system', 'version', 'admin check')
-$script:GampMenuHidden = @('help', 'menu')
+$script:GampMenuHidden = @('help', 'menu', 'mcp')
 
 function Test-GampMenuAvailable {
     [Environment]::UserInteractive -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected
