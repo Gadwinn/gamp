@@ -58,6 +58,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | PATH | `gamp path install` ajoute au PATH **utilisateur** la racine de gamp (commande `gamp`), `bin/php/current` et `bin/mariadb/current/bin` (2026-12-11) |
 | Interfaces (2026-12-11) | MCP **indispensable** (Willy utilise beaucoup Claude Desktop) ; `-h`, `--help` et `/?` donnent l'aide d'une commande, `gamp <groupe>` seul (`gamp php`) liste ses commandes ; **menu console, pas de WPF** (validé sur prototype : pas de clignotement, souris) : `gamp` seul dans une console, trois colonnes (groupes, commandes, paramètres et résultat) générées depuis le registre, **jamais de bascule vers la ligne de commande ni de fenêtre en plus**, sauf les commandes au premier plan (`run`, `db shell`, `log --follow`) ouvertes dans un onglet de Windows Terminal ; chaque action lance `gamp <commande>` dans un processus caché (même chemin que la ligne de commande) et affiche la commande équivalente |
 | Migration 0001 (2026-12-14) | **manuelle** : `gamp migrate --dry-run` puis `gamp migrate` (un lancement de gamp ne touche jamais les services ni les données ; il signale la migration en attente) ; les migrations entre versions de gamp, elles, sont automatiques ; anciens PHP inutilisables (builds TS pour mod_php) : PHP réinstallé en NTS, **seulement la branche active** (8.6), les autres plus tard à la demande ; MariaDB 10.11 **adopté sur place** (mis au dernier correctif 10.11, bases gardées), changement de branche plus tard avec `use --migrate` ; service MariaDB renommé `gamp-mariadb`, le script Kopia de Willy passe à `gamp backup --max-age 24h` (modifié par Willy, hors repo) ; mot de passe cherché dans l'ancien `my.ini` puis `%APPDATA%\MariaDB\my.cnf`, sinon demandé ; anciens dossiers gardés jusqu'à `gamp migrate --cleanup` (jamais un dossier qui contient `data/`) ; `.bat` connus supprimés directement |
+| Page d'accueil (2026-12-14) | `http://localhost/` affiche la page de gamp, livrée dans `bin/gamp/www/index.php` (mise à jour par self-update) ; `www/index.php` ou `www/index.html` la remplacent ; l'ancienne page du repo (`www/index.php`) est abandonnée, plus rien de suivi dans `www/` |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
 ## Recommandations en attente de validation
@@ -270,6 +271,7 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - Zip : `tools/Build-Release.ps1` (`git archive`, `export-ignore` : tests, docs, outils, `.github`, `www/`, `dist/`, `.git*`) ; CI : un tag `v<version>` égal à `bin/gamp/VERSION` publie la release avec `gamp.zip`. Hook `post-merge` et `dist/gamp.zip` local abandonnés.
   - Repo nettoyé : anciens `.bat`, `.url`, `Apache24/conf`, installeur Ninite ; README réécrit.
   - 5 tests : contenu du zip, dézippage par-dessus une installation (fichiers de l'utilisateur intacts), fichiers remplacés par self-update, `--check`, refus dans un dépôt git.
+- **Page d'accueil** : `bin/gamp/www/index.php` (sites avec leurs adresses http/https et leur branche PHP, services avec MariaDB et Mailpit lancés ou non, `?phpinfo`, liens phpMyAdmin/Adminer s'ils sont dans `www/`). Servie par `Alias /.gamp/` et, dans l'hôte `localhost` seulement, un `<If>` qui fait de `/.gamp/index.php` l'index de `/` tant que `www/` n'a ni `index.php` ni `index.html` (les sites `*.localhost` sans index gardent la liste des fichiers). Données dans `conf/gamp/home.json`, écrit à chaque `apache config` ; les dossiers créés depuis apparaissent aussi (HTTPS au prochain restart). Pas de page sans PHP installé. Compatible PHP 5.6 (branche par défaut quelconque). Vérifiée sur la racine de répétition : `/`, `127.0.0.1`, HTTPS, `?phpinfo`, remplacement par `www/index.html`, sites intacts.
   - Reste : première release (version à fixer), migration réelle de `C:\gamp`, nettoyage de fin.
 
 
@@ -283,7 +285,7 @@ Demandé par Willy (2026-12-14) : à la fin, retirer tout ce que le développeme
 - PATH de l'utilisateur : aucune racine de test (retiré le 2026-12-14, à revérifier).
 - Claude Desktop : entrée `gamp` qui pointe vers `root 2` à rebrancher sur `C:\gamp` (`gamp mcp install` depuis `C:\gamp`), copies `claude_desktop_config.json.bak-gamp-*`.
 - Dossiers du scratchpad : `root 2`, `rehearsal` (plusieurs Go), prototypes.
-- `C:\gamp` après la vraie migration : `gamp migrate --cleanup`, `mariadb-11.8.6-winx64` (base vide, à la main), fichiers `*.bak-2026*` (httpd.conf, php.ini), `scripts/kopia-before-gamp.ps1.bak-*` si inutile.
+- `C:\gamp` après la vraie migration : `gamp migrate --cleanup`, `mariadb-11.8.6-winx64` (base vide, à la main), fichiers `*.bak-2026*` (httpd.conf, php.ini), `scripts/kopia-before-gamp.ps1.bak-*` si inutile. Ancienne page `www/index.php` à supprimer pour voir celle de gamp.
 - CA `gamp local CA` : **gardée** (celle de la vraie installation).
 
 ## Plan (après validation)

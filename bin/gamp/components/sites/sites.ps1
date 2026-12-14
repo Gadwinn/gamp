@@ -88,13 +88,21 @@ function Get-GampSite {
 }
 
 function New-GampSitesApacheFragment {
-    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings, [object[]] $Sites = @(), [switch] $Https)
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings, [object[]] $Sites = @(), [switch] $Https, [switch] $HomePage)
     $q = { param($p) '"' + (ConvertTo-GampSlashPath $p) + '"' }
     $dedicated = @($Sites | Where-Object { $null -ne $_ -and $_.Dedicated })
+    # Page d'accueil de gamp sur http://localhost/ tant que www/ n'a pas sa propre page d'index
+    $homeIf = if ($HomePage) {
+        $index = foreach ($f in 'index.html', 'index.php') { "!-f '$(ConvertTo-GampSlashPath (Join-Path $Paths.Www $f))'" }
+        "    <If `"%{REQUEST_URI} == '/' && $($index -join ' && ')`">"
+        "        DirectoryIndex $($script:GampHomeUrl)index.php"
+        '    </If>'
+    }
     $vhosts = {
         param([int] $Port, [string[]] $Extra)
         "<VirtualHost *:$Port>"
         '    ServerName localhost'
+        $homeIf
         $Extra
         '</VirtualHost>'
         foreach ($s in $dedicated) {
@@ -138,7 +146,82 @@ Register-GampApacheFragment -Name 'sites' -Prepare {
 } -Generate {
     param($Paths, $Settings)
     $https = (Test-GampHttpsActive) -and (Test-Path -LiteralPath (Join-Path $Paths.SslDir 'localhost.crt'))
-    New-GampSitesApacheFragment $Paths $Settings (Get-GampSite $Paths.Www -Quiet) -Https:$https
+    New-GampSitesApacheFragment $Paths $Settings (Get-GampSite $Paths.Www -Quiet) -Https:$https -HomePage:(Test-GampHomeEnabled $Paths)
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Page d'accueil (http://localhost/) : bin/gamp/www/index.php, mise à jour avec gamp. www/index.php ou
+# www/index.html la remplacent. Ses données (versions, ports, sites) sont écrites à chaque génération d'Apache.
+# ---------------------------------------------------------------------------------------------------------------
+
+$script:GampHomeUrl = '/.gamp/'
+
+function Get-GampHomePath {
+    param([Parameter(Mandatory)] $Paths)
+    [pscustomobject]@{
+        Dir  = Join-Path (Get-GampPath).Home 'www'
+        Data = Join-Path $Paths.GampConfDir 'home.json'
+    }
+}
+
+# Page servie seulement si PHP est installé (sinon index.php serait envoyé tel quel)
+function Test-GampHomeEnabled {
+    param([Parameter(Mandatory)] $Paths)
+    [bool] @(Get-GampPhpInstalled).Count -and (Test-Path -LiteralPath (Join-Path (Get-GampHomePath $Paths).Dir 'index.php'))
+}
+
+# Données de la page : une partie illisible (gamp.ini invalide...) est laissée vide, sans bloquer Apache.
+function Get-GampHomeData {
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings)
+    $try = { param([scriptblock] $Block) try { & $Block } catch { $null } }
+    $https = (Test-GampHttpsActive) -and (Test-Path -LiteralPath (Join-Path $Paths.SslDir 'localhost.crt'))
+    $apache = Get-GampApacheInstalled
+    $php = @(Get-GampPhpInstalled)
+    $phpDefault = & $try { (Get-GampPhpDefault).Paths.Branch }
+    $mariadb = & $try {
+        $s = Get-GampMariaDbSetting
+        $a = Get-GampMariaDbActive $s
+        if ($a) { [ordered]@{ branch = $a.Paths.Branch; version = [string] $a.Marker.version; port = $s.Port } }
+    }
+    $mailpit = & $try {
+        $i = Get-GampMailpitInstalled
+        if ($i) { [ordered]@{ version = [string] $i.Marker.version; httpPort = (Get-GampMailpitSetting).HttpPort; smtpPort = (Get-GampMailpitSetting).SmtpPort } }
+    }
+    [ordered]@{
+        gamp    = Get-GampVersionText
+        www     = $Paths.Www
+        apache  = [ordered]@{ version = if ($apache) { [string] $apache.Marker.version } else { $null }; httpPort = $Settings.HttpPort; httpsPort = if ($https) { $Settings.HttpsPort } else { $null } }
+        php     = [ordered]@{ default = $phpDefault; branches = @($php | ForEach-Object { [ordered]@{ branch = $_.Paths.Branch; version = [string] $_.Marker.version } }) }
+        mariadb = $mariadb
+        mailpit = $mailpit
+        sites   = @(Get-GampSite $Paths.Www -Quiet | Where-Object Host | ForEach-Object { [ordered]@{ name = $_.Name; host = $_.Host; php = $_.Php; root = $_.Root } })
+    }
+}
+
+function New-GampHomeApacheFragment {
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings)
+    $q = { param($p) '"' + (ConvertTo-GampSlashPath $p) + '"' }
+    $h = Get-GampHomePath $Paths
+    $require = foreach ($a in $Settings.Allow) { if ($a -eq 'local') { '    Require local' } else { "    Require ip $a" } }
+    @(
+        "# Généré par gamp : page d'accueil de http://localhost/ (remplacée par www/index.php ou www/index.html)."
+        "Alias $($script:GampHomeUrl) $(& $q ($h.Dir + '\'))"
+        "<Directory $(& $q $h.Dir)>"
+        '    Options ExecCGI'
+        '    AllowOverride None'
+        @($require)
+        "    SetEnv GAMP_HOME_DATA $(& $q $h.Data)"
+        '</Directory>'
+    ) -join "`r`n"
+}
+
+Register-GampApacheFragment -Name 'home' -Prepare {
+    param($Paths, $Settings)
+    $h = Get-GampHomePath $Paths
+    [IO.File]::WriteAllText($h.Data, (ConvertTo-Json (Get-GampHomeData $Paths $Settings) -Depth 6), [Text.UTF8Encoding]::new($false))
+} -Generate {
+    param($Paths, $Settings)
+    if (Test-GampHomeEnabled $Paths) { New-GampHomeApacheFragment $Paths $Settings }
 }
 
 # Change un réglage d'un site (php, root) dans gamp.ini puis régénère Apache. Valeur vide : retire le réglage.

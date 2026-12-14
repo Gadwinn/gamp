@@ -3,6 +3,7 @@
 Apache, PHP (plusieurs versions), MariaDB et Mailpit pour développer sous Windows, pilotés par une seule commande : `gamp`.
 
 - Chaque dossier de `www/` est un site, sans configuration : `www/monsite` → `http(s)://monsite.localhost`.
+- `http://localhost/` : page d'accueil de gamp (sites, services, phpinfo) ; `www/index.php` ou `www/index.html` la remplacent.
 - Une version de PHP par site (FastCGI), HTTPS local reconnu par les navigateurs, sauvegardes datées des bases.
 - Menu à la souris ou au clavier pour les humains, `--json` pour les scripts et les IA, serveur MCP pour Claude Desktop.
 

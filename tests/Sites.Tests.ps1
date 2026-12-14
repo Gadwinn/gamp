@@ -92,6 +92,30 @@ Describe 'Sites de www/' {
         $text | Should -Match ([regex]::Escape("SSLCertificateFile `"$(ConvertTo-GampSlashPath $paths.SslDir)/localhost.crt`""))
     }
 
+    It 'page d''accueil : sur localhost seulement, tant que www/ n''a pas d''index ; alias, droits et données' {
+        Set-TestIni "[sites.old]`r`nphp = 7.4`r`n"
+        $paths = Get-GampApachePath
+        $settings = [pscustomobject]@{ HttpPort = 8080; HttpsPort = 8443; Allow = @('local', '192.168.1.0/24') }
+        $text = New-GampSitesApacheFragment $paths $settings (Get-GampSite $www -Quiet) -HomePage
+        ([regex]::Matches($text, '<If ')).Count | Should -Be 1
+        $text | Should -Match "(?s)ServerName localhost\s+<If `"%\{REQUEST_URI\} == '/' && !-f '[^']+/www/index\.html' && !-f '[^']+/www/index\.php'`">\s+DirectoryIndex /\.gamp/index\.php"
+        (New-GampSitesApacheFragment $paths $settings @()) | Should -Not -Match '<If '
+
+        $frag = New-GampHomeApacheFragment $paths $settings
+        $dir = ConvertTo-GampSlashPath (Join-Path $GampHome 'www')
+        $frag | Should -Match ([regex]::Escape("Alias /.gamp/ `"$dir/`""))
+        $frag | Should -Match 'Require local'
+        $frag | Should -Match 'Require ip 192\.168\.1\.0/24'
+        $frag | Should -Match ([regex]::Escape("SetEnv GAMP_HOME_DATA `"$(ConvertTo-GampSlashPath $paths.GampConfDir)/home.json`""))
+
+        $data = Get-GampHomeData $paths $settings
+        $data.php.default | Should -Be '8.6'
+        @($data.php.branches.branch) | Should -Be @('7.4', '8.6')
+        ($data.sites | Where-Object { $_.name -eq 'old' }).php | Should -Be '7.4'
+        @($data.sites.name) | Should -Not -Contain 'avec espace'
+        $data.apache.httpsPort | Should -BeNullOrEmpty -Because 'HTTPS inactif'
+    }
+
     It 'adresse d''un site : port omis s''il est standard' {
         $settings = [pscustomobject]@{ HttpPort = 80; HttpsPort = 8443 }
         Get-GampSiteUrl $settings 'a.localhost' | Should -Be 'http://a.localhost/'

@@ -13,5 +13,4 @@ tmp/*
 /bin/apache/.apache-*
 /bin/apache/conf/
 /bin/apache/vhosts/
-/www/*
-!/www/index.php
+/www/
