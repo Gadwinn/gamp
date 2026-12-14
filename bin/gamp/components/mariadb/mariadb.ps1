@@ -50,6 +50,13 @@ function Get-GampMariaDbInstalled {
     @($found | Sort-Object { ConvertTo-GampVersionKey $_.Paths.Branch })
 }
 
+# Propositions du menu : branches installées, bases de la branche active (lues sur le disque, serveur arrêté ou non).
+function Get-GampMariaDbBranchName { @(Get-GampMariaDbInstalled | ForEach-Object { $_.Paths.Branch }) }
+function Get-GampMariaDbDatabaseName {
+    $active = Get-GampMariaDbActive
+    if ($active) { Get-GampMariaDbDataDatabase $active.Paths.Data } else { @() }
+}
+
 function Get-GampMariaDbRequired {
     param([Parameter(Mandatory)][string] $Branch)
     $i = Get-GampMariaDbInstalled | Where-Object { $_.Paths.Branch -eq $Branch }

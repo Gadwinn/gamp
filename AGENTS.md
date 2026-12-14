@@ -8,7 +8,7 @@ gamp gère Apache, PHP, MariaDB et Mailpit sur ce poste Windows. Pilote-le par s
 gamp.cmd <commande> [arguments] --json
 ```
 
-- La section « Toutes les commandes » ci-dessous est la **liste complète**. Paramètres, valeurs et exemples d'une commande : `gamp.cmd help <commande>` (ou `--json`).
+- La section « Toutes les commandes » ci-dessous est la **liste complète**. Paramètres, valeurs et exemples d'une commande : `gamp.cmd help <commande>` ou `gamp.cmd <commande> -h` (avec `--json` : description complète).
 - Toujours passer `--json` : la sortie est une enveloppe stable, en ASCII (caractères accentués échappés) :
 
 ```json
@@ -37,7 +37,7 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - **Sites** : tout dossier `www/<dossier>` est servi en `http(s)://<dossier>.localhost` sans configuration ; un nouveau dossier passe en HTTPS au prochain `gamp apache restart`. `gamp site remove` ne supprime jamais le dossier.
 - **MariaDB** : lire avec `gamp db query` (compte en lecture seule, l'écriture est refusée par le serveur) ; écrire avec `gamp db exec`. `db drop --dry-run` d'abord ; `db drop` et `restore --force` copient la base dans `dumps/mariadb/<aaaa-mm-jj>/` avant. Mot de passe : seulement par `gamp mariadb password` (gamp.ini et my.ini suivent). Écoute sur `127.0.0.1`, port `[mariadb] port`.
 - **Mailpit** : rien ne part réellement ; PHP `mail()` y envoie sans réglage, frameworks : `MAILER_DSN=smtp://127.0.0.1:1025`. Mails lisibles par l'API `http://localhost:8025/api/v1/messages`.
-- **Au premier plan** (`apache run`, `mariadb run`, `mailpit run`) : la commande ne rend pas la main avant Ctrl+C ; la lancer en arrière-plan.
+- **Au premier plan** (`apache run`, `mariadb run`, `mailpit run`, `db shell`, `log --follow`) : la commande ne rend pas la main avant Ctrl+C ; la lancer en arrière-plan. `gamp menu` (et `gamp` sans argument dans une console) est le menu pour les humains : jamais pour un agent.
 
 ## Toutes les commandes
 
@@ -90,6 +90,7 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - `gamp mariadb status` : État de MariaDB : branche active, service, port *(lecture seule)*
 - `gamp mariadb stop` : Arrête le service MariaDB
 - `gamp mariadb use <branch> [--migrate] [--force]` : Change la branche active de MariaDB
+- `gamp menu [--no-mouse]` : Menu interactif : toutes les commandes à la souris ou au clavier (gamp sans argument)
 - `gamp path install` : Ajoute gamp, php et mariadb au PATH de l'utilisateur
 - `gamp path remove` : Retire du PATH de l'utilisateur les dossiers ajoutés par gamp
 - `gamp path status` : Dossiers de gamp dans le PATH de l'utilisateur, et quel php / mariadb une console trouve *(lecture seule)*

@@ -14,7 +14,7 @@ function Split-GampGlobalOption {
             '--json' { $globals.Json = $true }
             { $_ -in '--quiet', '-q' } { $globals.Quiet = $true }
             '--no-elevate' { $globals.NoElevate = $true }
-            { $_ -in '--help', '-h' } { $globals.Help = $true }
+            { $_ -in '--help', '-h', '/?' } { $globals.Help = $true }
             '--elevated-result' {
                 if ($i + 1 -ge $Arguments.Count) { throw (New-GampError usage '--elevated-result attend un chemin') }
                 $globals.ElevatedResult = $Arguments[++$i]

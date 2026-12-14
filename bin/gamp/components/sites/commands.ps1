@@ -44,8 +44,8 @@ Register-GampCommand -Name 'site set' `
     -Summary 'Règle un site : branche PHP ou sous-dossier servi' `
     -Description 'Écrit [sites.<dossier>] dans gamp.ini puis régénère Apache (redémarré s''il tourne en service). Valeur vide : retire le réglage. Le site garde son adresse http(s)://<dossier>.localhost.' `
     -Parameters @(
-        @{ Name = 'site'; Positional = $true; Required = $true; Description = 'Dossier de www/' }
-        @{ Name = 'key'; Positional = $true; Required = $true; Description = 'php (branche installée) ou root (sous-dossier servi, ex : public)' }
+        @{ Name = 'site'; Positional = $true; Required = $true; Choices = { Get-GampSiteName }; Description = 'Dossier de www/' }
+        @{ Name = 'key'; Positional = $true; Required = $true; Choices = { 'php', 'root' }; Description = 'php (branche installée) ou root (sous-dossier servi, ex : public)' }
         @{ Name = 'value'; Positional = $true; Required = $true; Description = 'Valeur ; chaîne vide pour retirer le réglage' }
     ) `
     -Examples @('gamp site set skeleton root public', 'gamp site set iAdapt php 7.4', 'gamp site set iAdapt php ""') `
@@ -58,7 +58,7 @@ Register-GampCommand -Name 'site set' `
 
 Register-GampCommand -Name 'site remove' `
     -Summary 'Retire les réglages d''un site de gamp.ini (le dossier n''est jamais touché)' `
-    -Parameters @(@{ Name = 'site'; Positional = $true; Required = $true; Description = 'Dossier de www/' }) `
+    -Parameters @(@{ Name = 'site'; Positional = $true; Required = $true; Choices = { Get-GampSiteName }; Description = 'Dossier de www/' }) `
     -Examples @('gamp site remove skeleton') `
     -Handler { param($p, $ctx) Remove-GampSite $p.site } `
     -Format { param($d) "Réglages du site $($d.site) retirés ; il reste servi en <dossier>.localhost avec la branche par défaut." }

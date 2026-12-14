@@ -53,14 +53,14 @@ Register-GampCommand -Name 'php install' `
 
 Register-GampCommand -Name 'php remove' `
     -Summary 'Supprime une branche de PHP installée par gamp' `
-    -Parameters @(@{ Name = 'branch'; Positional = $true; Required = $true; Description = 'Branche, ex : 7.4' }) `
+    -Parameters @(@{ Name = 'branch'; Positional = $true; Required = $true; Choices = { Get-GampPhpBranchName }; Description = 'Branche, ex : 7.4' }) `
     -Examples @('gamp php remove 7.4') `
     -Handler { param($p, $ctx) Remove-GampPhp $p.branch } `
     -Format { param($d) "PHP $($d.branch) supprimé." }
 
 Register-GampCommand -Name 'php use' `
     -Summary 'Change la branche de PHP par défaut (php du terminal et sites sans réglage)' `
-    -Parameters @(@{ Name = 'branch'; Positional = $true; Required = $true; Description = 'Branche installée, ou latest (la plus récente)' }) `
+    -Parameters @(@{ Name = 'branch'; Positional = $true; Required = $true; Choices = { @(Get-GampPhpBranchName) + 'latest' }; Description = 'Branche installée, ou latest (la plus récente)' }) `
     -Examples @('gamp php use 8.2', 'gamp php use latest') `
     -Handler { param($p, $ctx) Set-GampPhpDefault $p.branch } `
     -Format { param($d) "Branche de PHP par défaut : $($d.default)$(if ($d.apache -eq 'restarted') { ' (Apache redémarré)' })." }
@@ -68,7 +68,7 @@ Register-GampCommand -Name 'php use' `
 Register-GampCommand -Name 'php config' `
     -Summary 'Régénère le php.ini depuis gamp.ini (une branche ou toutes)' `
     -Description 'À lancer après avoir modifié [php.ini] ou [php.extensions] dans gamp.ini. Chaque php.ini est testé par PHP avant d''être mis en place ; Apache est redémarré s''il tourne.' `
-    -Parameters @(@{ Name = 'branch'; Positional = $true; Description = 'Branche ; défaut : toutes' }) `
+    -Parameters @(@{ Name = 'branch'; Positional = $true; Choices = { Get-GampPhpBranchName }; Description = 'Branche ; défaut : toutes' }) `
     -Examples @('gamp php config', 'gamp php config 8.2') `
     -Handler { param($p, $ctx) Update-GampPhpConfig $(if ($p.Contains('branch')) { $p.branch }) } `
     -Format {
@@ -87,7 +87,7 @@ Register-GampCommand -Name 'php extension install' `
     -Description 'Télécharge le build Windows (NTS x64) depuis downloads.php.net/~windows/pecl, l''installe et l''ajoute à [php.extensions] enabled. Version stable la plus récente compatible avec la branche, sauf --version.' `
     -Parameters @(
         @{ Name = 'name'; Positional = $true; Required = $true; Description = 'Nom de l''extension, ex : xdebug' }
-        @{ Name = 'branch'; Positional = $true; Description = 'Branche de PHP ; défaut : branche par défaut' }
+        @{ Name = 'branch'; Positional = $true; Choices = { Get-GampPhpBranchName }; Description = 'Branche de PHP ; défaut : branche par défaut' }
         @{ Name = 'version'; Description = 'Version précise de l''extension' }
     ) `
     -Examples @('gamp php extension install xdebug', 'gamp php extension install imagick 8.2') `
@@ -99,7 +99,7 @@ Register-GampCommand -Name 'php extension install' `
 
 Register-GampCommand -Name 'php extension list' -ReadOnly `
     -Summary 'Extensions d''une branche : intégrées, livrées, installées par gamp ; activées ou non' `
-    -Parameters @(@{ Name = 'branch'; Positional = $true; Description = 'Branche de PHP ; défaut : branche par défaut' }) `
+    -Parameters @(@{ Name = 'branch'; Positional = $true; Choices = { Get-GampPhpBranchName }; Description = 'Branche de PHP ; défaut : branche par défaut' }) `
     -Examples @('gamp php extension list', 'gamp php extension list 7.4') `
     -Handler { param($p, $ctx) Get-GampPhpExtensionInfo $(if ($p.Contains('branch')) { $p.branch }) } `
     -Format {
@@ -114,7 +114,7 @@ Register-GampCommand -Name 'php extension remove' `
     -Summary 'Retire une extension installée par gamp (PECL) d''une branche' `
     -Parameters @(
         @{ Name = 'name'; Positional = $true; Required = $true; Description = 'Nom de l''extension, ex : imagick' }
-        @{ Name = 'branch'; Positional = $true; Description = 'Branche de PHP ; défaut : branche par défaut' }
+        @{ Name = 'branch'; Positional = $true; Choices = { Get-GampPhpBranchName }; Description = 'Branche de PHP ; défaut : branche par défaut' }
     ) `
     -Examples @('gamp php extension remove imagick 8.2') `
     -Handler { param($p, $ctx) Remove-GampPhpExtension -Name $p.name -Branch $(if ($p.Contains('branch')) { $p.branch }) } `

@@ -223,8 +223,8 @@ Register-GampCommand -Name 'log' -ReadOnly `
     -Parameters @(
         @{ Name = 'name'; Positional = $true; Required = $true; Values = @('apache', 'access', 'php', 'mariadb'); Description = 'apache (erreurs), access (requêtes), php, mariadb' }
         @{ Name = 'lines'; Type = 'int'; Default = 50; Description = 'Nombre de lignes (50)' }
-        @{ Name = 'branch'; Description = 'Branche de PHP (défaut : branche par défaut)' }
-        @{ Name = 'follow'; Type = 'switch'; Description = 'Suivre le journal en continu (console seulement, Ctrl+C pour arrêter)' }
+        @{ Name = 'branch'; Choices = { Get-GampPhpBranchName }; Description = 'Branche de PHP (défaut : branche par défaut)' }
+        @{ Name = 'follow'; Type = 'switch'; Foreground = $true; Description = 'Suivre le journal en continu (console seulement, Ctrl+C pour arrêter)' }
     ) `
     -Examples @('gamp log php', 'gamp log apache --lines 200', 'gamp log mariadb --follow') `
     -Handler {

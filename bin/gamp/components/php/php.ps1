@@ -43,6 +43,9 @@ function Get-GampPhpInstalled {
     @($found | Sort-Object { ConvertTo-GampVersionKey $_.Paths.Branch })
 }
 
+# Branches installées (propositions du menu).
+function Get-GampPhpBranchName { @(Get-GampPhpInstalled | ForEach-Object { $_.Paths.Branch }) }
+
 function Get-GampPhpRequired {
     param([Parameter(Mandatory)][string] $Branch)
     $i = Get-GampPhpInstalled | Where-Object { $_.Paths.Branch -eq $Branch }

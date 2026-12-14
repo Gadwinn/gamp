@@ -2,8 +2,11 @@
 
 $script:GampCommands = [ordered]@{}
 
-# Paramètre : @{ Name; Type = string|int|bool|switch; Required; Positional; Variadic; Description; Default; Values }
+# Paramètre : @{ Name; Type = string|int|bool|switch; Required; Positional; Variadic; Description; Default; Values; Choices; Foreground }
 # Variadic : dernier paramètre positionnel, reçoit tous les arguments restants (tableau).
+# Choices : bloc qui renvoie les valeurs du moment (branches installées, sites...) ; suggestions pour le menu, sans contrôle.
+# Foreground (switch) : coché, la commande reste au premier plan comme une commande -Foreground.
+# -Foreground : la commande ne rend pas la main avant Ctrl+C (run, shell) : onglet à part dans le menu, absente du MCP.
 function Register-GampCommand {
     param(
         [Parameter(Mandatory)][string] $Name,
@@ -12,6 +15,7 @@ function Register-GampCommand {
         [hashtable[]] $Parameters = @(),
         [switch] $RequiresAdmin,
         [switch] $ReadOnly,
+        [switch] $Foreground,
         [string[]] $Examples = @(),
         [Parameter(Mandatory)][scriptblock] $Handler,
         [scriptblock] $Format
@@ -27,6 +31,8 @@ function Register-GampCommand {
             Description = [string] $p['Description']
             Default     = $p['Default']
             Values      = @($p['Values'] | Where-Object { $null -ne $_ })
+            Choices     = [scriptblock] $p['Choices']
+            Foreground  = [bool] $p['Foreground']
         }
     }
     $script:GampCommands[$Name] = [pscustomobject]@{
@@ -37,6 +43,7 @@ function Register-GampCommand {
         Parameters    = @($params)
         RequiresAdmin = [bool] $RequiresAdmin
         ReadOnly      = [bool] $ReadOnly
+        Foreground    = [bool] $Foreground
         Examples      = $Examples
         Handler       = $Handler
         Format        = $Format
@@ -70,6 +77,7 @@ function ConvertTo-GampCommandInfo {
         description   = $Command.Description
         requiresAdmin = $Command.RequiresAdmin
         readOnly      = $Command.ReadOnly
+        foreground    = $Command.Foreground
         parameters    = @($Command.Parameters | ForEach-Object {
                 $info = [ordered]@{
                     name        = $_.Name
@@ -81,10 +89,27 @@ function ConvertTo-GampCommandInfo {
                 }
                 if ($null -ne $_.Default) { $info.default = $_.Default }
                 if ($_.Values.Count) { $info.values = $_.Values }
+                if ($_.Foreground) { $info.foreground = $true }
                 $info
             })
         examples      = @($Command.Examples)
     }
+}
+
+# Valeurs proposées pour un paramètre : Values, sinon Choices (erreur = aucune proposition).
+function Get-GampParameterChoice {
+    param([Parameter(Mandatory)] $Parameter)
+    if ($Parameter.Values.Count) { return @($Parameter.Values) }
+    if (-not $Parameter.Choices) { return @() }
+    try { @(& $Parameter.Choices | Where-Object { $null -ne $_ -and "$_" -ne '' } | ForEach-Object { "$_" }) } catch { @() }
+}
+
+# Commandes dont le nom commence par ces mots (gamp php : commandes de PHP).
+function Get-GampCommandGroup {
+    param([string[]] $Words = @())
+    if (-not $Words.Count) { return @() }
+    $prefix = ($Words -join ' ').ToLowerInvariant() + ' '
+    @(Get-GampCommand | Where-Object { $_.Name.StartsWith($prefix) } | Sort-Object Name)
 }
 
 # Appelle le gestionnaire d'une autre commande (commandes globales : start, status...) avec ses valeurs par défaut.

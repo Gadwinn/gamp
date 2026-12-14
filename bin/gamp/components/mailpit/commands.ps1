@@ -43,7 +43,7 @@ Register-GampCommand -Name 'mailpit install' `
         }
     }
 
-Register-GampCommand -Name 'mailpit run' `
+Register-GampCommand -Name 'mailpit run' -Foreground `
     -Summary 'Lance Mailpit dans cette console (Ctrl+C pour arrêter)' `
     -Description 'SMTP et page web sur 127.0.0.1 seulement ; tout identifiant SMTP est accepté. PHP (mail()) envoie déjà vers Mailpit : SMTP et smtp_port de php.ini suivent [mailpit] smtp_port (gamp php config après un changement de port).' `
     -Handler {

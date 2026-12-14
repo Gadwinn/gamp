@@ -32,6 +32,13 @@ function Get-GampSiteSetting {
 # Sites de www/ (dossiers, sauf ceux commençant par un point) et sections de gamp.ini, avec leur hôte dédié éventuel.
 # Un réglage invalide (dossier, sous-dossier ou branche PHP absents) donne un avertissement : le site reste
 # servi par le catch-all avec la branche par défaut.
+# Dossiers de www/ (propositions du menu).
+function Get-GampSiteName {
+    $www = (Get-GampApachePath).Www
+    if (-not (Test-Path -LiteralPath $www)) { return @() }
+    @(Get-ChildItem -LiteralPath $www -Directory | Where-Object { -not $_.Name.StartsWith('.') } | Sort-Object Name | ForEach-Object Name)
+}
+
 function Get-GampSite {
     param([Parameter(Mandatory)][string] $Www, $Config, [switch] $Quiet)
     $settings = @(Get-GampSiteSetting $Config)

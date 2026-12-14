@@ -56,6 +56,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | Branche git | toute la refonte sur `feature/gamp-core` jusqu'au bout ; nettoyage des anciens `.bat` à la fin (migration 0001) |
 | AGENTS.md | règles écrites à la main (ce que `help` ne dit pas) + **index complet des commandes généré** depuis le registre (`tools/Update-AgentsMd.ps1`, un test échoue s'il n'est plus à jour) ; 2026-12-11 : une liste partielle pousserait l'IA à ne pas appeler `help` |
 | PATH | `gamp path install` ajoute au PATH **utilisateur** la racine de gamp (commande `gamp`), `bin/php/current` et `bin/mariadb/current/bin` (2026-12-11) |
+| Interfaces (2026-12-11) | MCP **indispensable** (Willy utilise beaucoup Claude Desktop) ; `-h`, `--help` et `/?` donnent l'aide d'une commande, `gamp <groupe>` seul (`gamp php`) liste ses commandes ; **menu console, pas de WPF** (validé sur prototype : pas de clignotement, souris) : `gamp` seul dans une console, trois colonnes (groupes, commandes, paramètres et résultat) générées depuis le registre, **jamais de bascule vers la ligne de commande ni de fenêtre en plus**, sauf les commandes au premier plan (`run`, `db shell`, `log --follow`) ouvertes dans un onglet de Windows Terminal ; chaque action lance `gamp <commande>` dans un processus caché (même chemin que la ligne de commande) et affiche la commande équivalente |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
 ## Recommandations en attente de validation
@@ -245,6 +246,12 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - `doctor` : configuration, runtime, `httpd -t`, services (absents, étrangers, arrêtés), ports pris par un autre programme (nommé), `php.ini`, jonctions `current`, `php-cgi` orphelins, CA et certificat, ports de Mailpit, PATH (dossiers absents, autre `php.exe`/`mariadb.exe` trouvé avant) ; `--fix` : orphelins arrêtés, jonctions refaites.
   - PATH : écrit dans `HKCU\Environment` en gardant le type `REG_EXPAND_SZ` (les `%...%` restent intacts), ajouts en fin de liste, puis message `WM_SETTINGCHANGE` (nouvelles consoles).
   - Constaté sur le poste de Willy : `php.exe` et `mariadb.exe` de l'ancien `C:\gamp` passent avant (PATH du système) : à nettoyer par la migration 0001 ; `doctor` les signale.
+- **Étape 9a (menu)** : fait (testé par Willy le 2026-12-14 : Apache, PHP, MariaDB, install, remove, config, extensions, SQL, commandes générales, onglet de `mailpit run`, UAC ; aide du champ sélectionné sur une ligne fixe en bas).
+  - `commands/menu.ps1` : `gamp` seul (console non redirigée, sans `--json`) ou `gamp menu [--no-mouse]` ; groupes depuis le premier mot des commandes (`backup`/`restore` dans Bases, Général dans l'ordre d'usage) ; formulaire par paramètre (case, liste ←→, texte libre ; `""` = valeur vide) ; résultat dans la 3e colonne, défilable à la molette ; état (`status --json`) rafraîchi après chaque commande.
+  - Rendu sans clignotement : écran alternatif, curseur en haut, chaque ligne réécrite (`ESC[K`) en une seule écriture (mode synchronisé 2026) ; souris : entrée VT + SGR 1006, appui seul (le relâchement doublait les clics du prototype).
+  - Processus enfant : entrée fermée, donc `install` sans questions (les cases du formulaire font foi) et pas de mode guidé de téléchargement (`download_failed` affiché) ; Ctrl+C lu comme une touche (plus de question de `cmd.exe`).
+  - Registre : `-Foreground` (run, `db shell` ; `Foreground` sur un paramètre : `log --follow`) et `Choices` (branches installées, sites, bases lues sur le disque) ; `/?` en plus de `-h` ; `gamp php` liste les commandes du groupe.
+
 
 ## Plan (après validation)
 
@@ -256,5 +263,5 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 6. MariaDB (optionnel) : installation et mise à jour (`mariadb install`), service, SQL, `gamp backup` / `restore`.
 7. Composant Mailpit (commande au premier plan, PHP configuré en SMTP `localhost:1025`).
 8. Commandes globales : `install` guidé, `start`/`stop`/`status`, `doctor`, `log`.
-9. Interfaces : menu console, `gamp mcp`, puis WPF.
+9. Interfaces : menu console (9a), `gamp mcp` (9b).
 10. Migration 0001, `gamp self-update`, test de mise à jour par dézippage, release.

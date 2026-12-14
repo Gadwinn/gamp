@@ -118,7 +118,7 @@ Register-GampCommand -Name 'apache restart' `
     } `
     -Format { param($d) "Apache redémarré ($($d.service))." }
 
-Register-GampCommand -Name 'apache run' `
+Register-GampCommand -Name 'apache run' -Foreground `
     -Summary 'Lance Apache dans cette console, sans service (Ctrl+C pour arrêter)' `
     -Handler {
         param($p, $ctx)

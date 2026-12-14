@@ -100,7 +100,7 @@ Register-GampCommand -Name 'mariadb use' `
     -Summary 'Change la branche active de MariaDB' `
     -Description 'Une seule branche active (même port). --migrate copie les données de la branche active vers la nouvelle (plus récente) puis lance mariadb-upgrade ; l''ancienne branche et ses données restent intactes.' `
     -Parameters @(
-        @{ Name = 'branch'; Positional = $true; Required = $true; Description = 'Branche installée (ex : 11.8) ou latest' }
+        @{ Name = 'branch'; Positional = $true; Required = $true; Choices = { @(Get-GampMariaDbBranchName) + 'latest' }; Description = 'Branche installée (ex : 11.8) ou latest' }
         @{ Name = 'migrate'; Type = 'switch'; Description = 'Copier les données de la branche active' }
         @{ Name = 'force'; Type = 'switch'; Description = 'Avec --migrate : remplacer les bases déjà présentes dans la nouvelle branche (mises de côté)' }
     ) `
@@ -119,7 +119,7 @@ Register-GampCommand -Name 'mariadb remove' `
     -Summary 'Supprime une branche de MariaDB' `
     -Description 'Refusé si la branche contient des bases, sauf avec --force (faire gamp backup avant).' `
     -Parameters @(
-        @{ Name = 'branch'; Positional = $true; Required = $true; Description = 'Branche installée' }
+        @{ Name = 'branch'; Positional = $true; Required = $true; Choices = { Get-GampMariaDbBranchName }; Description = 'Branche installée' }
         @{ Name = 'force'; Type = 'switch'; Description = 'Supprimer aussi les bases qu''elle contient' }
     ) `
     -Handler { param($p, $ctx) Remove-GampMariaDb -Branch $p.branch -Force:([bool] $p['force']) } `
@@ -129,7 +129,7 @@ Register-GampCommand -Name 'mariadb config' `
     -Summary 'Régénère my.ini depuis gamp.ini ([mariadb], [mariadb.ini])' `
     -Description 'Pour toutes les branches installées, ou une seule. Le service est redémarré s''il tourne.' `
     -Parameters @(
-        @{ Name = 'branch'; Positional = $true; Description = 'Branche (défaut : toutes)' }
+        @{ Name = 'branch'; Positional = $true; Choices = { Get-GampMariaDbBranchName }; Description = 'Branche (défaut : toutes)' }
         @{ Name = 'no-restart'; Type = 'switch'; Description = 'Ne pas redémarrer le service' }
     ) `
     -Handler { param($p, $ctx) Update-GampMariaDbConfig -Branch $(if ($p.Contains('branch')) { $p.branch }) -NoRestart:([bool] $p['no-restart']) } `
@@ -210,7 +210,7 @@ Register-GampCommand -Name 'mariadb restart' `
     } `
     -Format { param($d) "MariaDB redémarré ($($d.service))." }
 
-Register-GampCommand -Name 'mariadb run' `
+Register-GampCommand -Name 'mariadb run' -Foreground `
     -Summary 'Lance MariaDB dans cette console, sans service (Ctrl+C pour arrêter)' `
     -Handler {
         param($p, $ctx)
@@ -261,7 +261,7 @@ Register-GampCommand -Name 'db create' `
 Register-GampCommand -Name 'db drop' `
     -Summary 'Supprime une base, après une copie de sécurité dans le dossier des sauvegardes' `
     -Parameters @(
-        @{ Name = 'name'; Positional = $true; Required = $true; Description = 'Nom de la base' }
+        @{ Name = 'name'; Positional = $true; Required = $true; Choices = { Get-GampMariaDbDatabaseName }; Description = 'Nom de la base' }
         @{ Name = 'dry-run'; Type = 'switch'; Description = 'Montrer ce qui serait supprimé, sans rien faire' }
     ) `
     -Handler {
@@ -286,7 +286,7 @@ Register-GampCommand -Name 'db query' -ReadOnly `
     -Summary 'Exécute du SQL en lecture seule (compte gamp_ro, garanti par le serveur)' `
     -Parameters @(
         @{ Name = 'sql'; Positional = $true; Required = $true; Description = 'Requête(s) SQL' }
-        @{ Name = 'db'; Description = 'Base courante' }
+        @{ Name = 'db'; Choices = { Get-GampMariaDbDatabaseName }; Description = 'Base courante' }
     ) `
     -Examples @('gamp db query "SELECT * FROM users LIMIT 10" --db monprojet --json') `
     -Handler {
@@ -301,7 +301,7 @@ Register-GampCommand -Name 'db exec' `
     -Summary 'Exécute du SQL avec le compte de gamp (écriture possible)' `
     -Parameters @(
         @{ Name = 'sql'; Positional = $true; Required = $true; Description = 'Requête(s) SQL' }
-        @{ Name = 'db'; Description = 'Base courante' }
+        @{ Name = 'db'; Choices = { Get-GampMariaDbDatabaseName }; Description = 'Base courante' }
     ) `
     -Examples @('gamp db exec "UPDATE users SET active = 1" --db monprojet') `
     -Handler {
@@ -312,9 +312,9 @@ Register-GampCommand -Name 'db exec' `
     } `
     -Format { param($d) Format-GampSqlResult $d }
 
-Register-GampCommand -Name 'db shell' `
+Register-GampCommand -Name 'db shell' -Foreground `
     -Summary 'Ouvre le client mariadb dans cette console (compte de gamp)' `
-    -Parameters @(@{ Name = 'name'; Positional = $true; Description = 'Base courante' }) `
+    -Parameters @(@{ Name = 'name'; Positional = $true; Choices = { Get-GampMariaDbDatabaseName }; Description = 'Base courante' }) `
     -Handler {
         param($p, $ctx)
         $active = Get-GampMariaDbActiveRequired
@@ -351,7 +351,7 @@ Register-GampCommand -Name 'restore' `
     -Summary 'Restaure une base (ou les comptes) depuis une sauvegarde' `
     -Description 'Par défaut la sauvegarde la plus récente ; --date pour un jour précis, --file pour un fichier .sql quelconque. Une base existante n''est remplacée qu''avec --force, après une copie de sécurité.' `
     -Parameters @(
-        @{ Name = 'name'; Positional = $true; Description = 'Base à restaurer' }
+        @{ Name = 'name'; Positional = $true; Choices = { Get-GampMariaDbDatabaseName }; Description = 'Base à restaurer' }
         @{ Name = 'date'; Description = 'Jour de la sauvegarde (aaaa-mm-jj)' }
         @{ Name = 'file'; Description = 'Fichier .sql à importer' }
         @{ Name = 'users'; Type = 'switch'; Description = 'Restaurer les comptes et droits (sans toucher aux comptes existants)' }

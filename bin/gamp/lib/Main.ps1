@@ -20,9 +20,18 @@ function Invoke-Gamp {
         $globals = $split.Globals
         $words = @(Get-GampCommandWords $split.Rest)
         $tokens = @($split.Rest)
-        if (-not $words.Count) { $words = @('help'); $tokens = @('help') }
+        if (-not $words.Count) {
+            # gamp seul : le menu pour quelqu'un devant une console, l'aide sinon (script, IA)
+            $words = @(if (-not $globals.Json -and -not $globals.Help -and -not $split.Rest.Count -and (Test-GampMenuAvailable)) { 'menu' } else { 'help' })
+            $tokens = $words
+        }
 
         $resolved = Resolve-GampCommand $words
+        if ((-not $resolved -or $resolved.Consumed -lt $words.Count) -and @(Get-GampCommandGroup $words).Count) {
+            # gamp php, gamp mariadb service : liste des commandes du groupe
+            $resolved = [pscustomobject]@{ Command = (Get-GampCommand 'help'); Consumed = 0 }
+            $tokens = @($words)
+        }
         if (-not $resolved) {
             throw (New-GampError unknown_command "Commande inconnue : $($words -join ' '). Liste des commandes : gamp help")
         }

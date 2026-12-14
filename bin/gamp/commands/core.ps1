@@ -25,17 +25,26 @@ function Format-GampCommandIndex {
 
 Register-GampCommand -Name 'help' -ReadOnly `
     -Summary 'Liste les commandes ou décrit une commande' `
-    -Description 'Sans argument : toutes les commandes. Avec --json : description complète (paramètres, droits) pour les scripts et les agents.' `
+    -Description 'Sans argument : toutes les commandes ; un groupe (gamp php, gamp help php) : ses commandes ; -h, --help ou /? après une commande : son aide. Avec --json : description complète (paramètres, droits) pour les scripts et les agents.' `
     -Parameters @(
         @{ Name = 'command'; Variadic = $true; Description = 'Commande à décrire, ex : config get' }
     ) `
-    -Examples @('gamp help', 'gamp help config set', 'gamp help --json') `
+    -Examples @('gamp help', 'gamp help config set', 'gamp php', 'gamp php use -h', 'gamp help --json') `
     -Handler {
         param($p, $ctx)
         $words = @($p.command)
         if ($words.Count) {
             $resolved = Resolve-GampCommand $words
             if (-not $resolved -or $resolved.Consumed -ne $words.Count) {
+                $group = @(Get-GampCommandGroup $words)
+                if ($group.Count) {
+                    $prefix = ($words -join ' ').ToLowerInvariant()
+                    return [ordered]@{
+                        usage    = "gamp $prefix <commande> [arguments] [options]"
+                        group    = $prefix
+                        commands = @($group | ForEach-Object { $info = ConvertTo-GampCommandInfo $_; $info.usage = Format-GampUsage $_; $info })
+                    }
+                }
                 throw (New-GampError not_found "Commande inconnue : $($words -join ' '). Liste des commandes : gamp help")
             }
             $info = ConvertTo-GampCommandInfo $resolved.Command
@@ -48,7 +57,7 @@ Register-GampCommand -Name 'help' -ReadOnly `
                 [ordered]@{ name = '--json'; description = 'Sortie JSON : { ok, command, data, warnings, error }' }
                 [ordered]@{ name = '--quiet, -q'; description = 'Pas de sortie en cas de succès' }
                 [ordered]@{ name = '--no-elevate'; description = 'Échoue (code 3) au lieu de demander les droits administrateur' }
-                [ordered]@{ name = '--help, -h'; description = 'Aide de la commande' }
+                [ordered]@{ name = '--help, -h, /?'; description = 'Aide de la commande' }
             )
             exitCodes     = [ordered]@{ '0' = 'succès'; '1' = 'erreur'; '2' = 'utilisation incorrecte'; '3' = 'droits administrateur requis ou refusés'; '4' = 'introuvable' }
             commands      = @(Get-GampCommand | Where-Object Name -ne 'help' | Sort-Object Name | ForEach-Object { ConvertTo-GampCommandInfo $_ })
@@ -71,6 +80,18 @@ Register-GampCommand -Name 'help' -ReadOnly `
                 }
             }
             if ($d.examples.Count) { ''; 'Exemples :'; $d.examples | ForEach-Object { "  $_" } }
+            return
+        }
+        if ($d.Contains('group')) {
+            "Commandes de gamp $($d.group) :"
+            ''
+            foreach ($c in $d.commands) {
+                $admin = if ($c.requiresAdmin) { ' [admin]' } else { '' }
+                if ($c.usage.Length -le 38) { '  {0,-38}  {1}{2}' -f $c.usage, $c.summary, $admin }
+                else { "  $($c.usage)"; '  {0,-38}  {1}{2}' -f '', $c.summary, $admin }
+            }
+            ''
+            "Aide d'une commande : gamp $($d.group) <commande> -h"
             return
         }
         "Usage : $($d.usage)"
