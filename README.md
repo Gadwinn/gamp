@@ -1,50 +1,37 @@
-## gamp.cmd (refonte en cours)
+# gamp
 
-`gamp.cmd` à la racine remplacera progressivement les scripts `.bat` ci-dessous (voir `docs/refonte.md`). Il demande PowerShell 7 et propose de l'installer avec winget s'il manque.
+Apache, PHP (plusieurs versions), MariaDB et Mailpit pour développer sous Windows, pilotés par une seule commande : `gamp`.
 
-- `gamp.cmd help` : liste des commandes
-- `gamp.cmd config get` / `gamp.cmd config set <section> <cle> <valeur>` : configuration (`gamp.ini`, documentée dans `bin/gamp/gamp.ini.dist`)
-- `--json` sur toute commande : sortie structurée pour les scripts et les agents (voir `AGENTS.md`)
+- Chaque dossier de `www/` est un site, sans configuration : `www/monsite` → `http(s)://monsite.localhost`.
+- Une version de PHP par site (FastCGI), HTTPS local reconnu par les navigateurs, sauvegardes datées des bases.
+- Menu à la souris ou au clavier pour les humains, `--json` pour les scripts et les IA, serveur MCP pour Claude Desktop.
 
-## Prérequis
+## Installation
 
-lancer `Ninite VC Redist x64 2015 Installer.exe` (dans `bin/`)
+1. Télécharger `gamp.zip` depuis les [releases](https://github.com/Gadwinn/gamp/releases) et le dézipper, par exemple dans `C:\gamp`.
+2. Lancer `gamp.cmd install` et répondre aux questions. PowerShell 7 est installé avec winget s'il manque ; Apache, PHP et MariaDB sont téléchargés depuis leurs sites officiels et vérifiés.
 
-## Apache
+Ancienne installation à base de `.bat` : dézipper par-dessus, puis `gamp migrate --dry-run` (ce qui va changer) et `gamp migrate`.
 
-télécharger apache depuis le lien `_Télécharger Apache.url` (dans `bin/apache/`)
+## Utilisation
 
-dézipper dans le dossier `Apache24`
+- `gamp` : le menu (groupes, commandes, paramètres et résultat dans la même fenêtre).
+- `gamp help`, `gamp <groupe>` (`gamp php`), `gamp <commande> -h` : l'aide.
+- `gamp status`, `gamp start`, `gamp stop`, `gamp doctor` : l'essentiel au quotidien.
+- Réglages dans `gamp.ini` (`gamp config set`), toutes les options documentées dans `bin/gamp/gamp.ini.dist`.
 
-## PHP
+## Mise à jour
 
-télécharger php via `php-download-version.bat` (dans `bin/php/`), qui crée aussi le `php.ini` (extensions courantes, limites d'upload, dossiers `tmp/` et `logs/`, `cacert.pem`)
+- gamp lui-même : `gamp self-update` (ou dézipper la nouvelle version par-dessus : `gamp.ini`, `www/` et les données ne sont jamais dans le zip).
+- Apache, PHP, MariaDB, Mailpit : `gamp upgrade` (dernier correctif de chaque branche).
 
-pour une version déjà téléchargée sans `php.ini` : `php-init-ini.bat` (dans `bin/php/`) ; un `php.ini` existant n'est jamais écrasé, le renommer pour le régénérer
+## IA
 
-activer la version php via `php-change-version.bat` (dans `bin/php/`), même pour la version par défaut (met à jour le PATH)
+- Agents en ligne de commande (Claude Code...) : `AGENTS.md`.
+- Claude Desktop : `gamp mcp install`, puis relancer Claude Desktop.
 
-## Service Apache
+## Développement
 
-lancer `apache-install.bat` (dans `bin/apache/`)
-
-## Extensions PHP (Xdebug, redis, imagick…)
-
-> si besoin
-
-lancer `php-install-extension.bat` (dans `bin/php/`), ou directement `php-install-extension.bat 8.5 xdebug`
-
-le script télécharge la DLL compatible, l'active dans le `php.ini` et redémarre Apache si c'est la version active
-
-le `php.ini` doit exister dans le dossier de la version (voir `php-init-ini.bat`)
-
-au premier lancement, le module PowerShell [PhpManager](https://github.com/mlocati/powershell-phpmanager) est installé pour l'utilisateur courant
-
-## MariaDB
-
-> si besoin
-
-télécharger mariadb (ZIP) depuis le lien `_Télécharger MariaDB.url` (dans `bin/mariadb/`)
-
-dézipper dans `bin/mariadb/`  
-puis lancer `mariadb-install.bat` (dans `bin/mariadb/`)
+- Tests : Pester 5 (`tests/`), `Integration` et `Online` pour les téléchargements et services réels ; la CI GitHub Actions les lance.
+- Release : mettre la version dans `bin/gamp/VERSION`, pousser un tag `v<version>` ; la CI publie `gamp.zip` (`tools/Build-Release.ps1`).
+- Conception et décisions : `docs/refonte.md`.

@@ -8,8 +8,8 @@ $script:GampMenuLabels = [ordered]@{
 }
 # Commandes rangées ailleurs que sous leur premier mot.
 $script:GampMenuMove = @{ backup = 'db'; restore = 'db'; 'admin check' = 'general' }
-$script:GampMenuGeneralOrder = @('status', 'start', 'stop', 'restart', 'doctor', 'upgrade', 'log', 'install', 'install system', 'version', 'admin check')
-$script:GampMenuHidden = @('help', 'menu', 'mcp')
+$script:GampMenuGeneralOrder = @('status', 'start', 'stop', 'restart', 'doctor', 'upgrade', 'self-update', 'log', 'install', 'install system', 'migrate', 'version', 'admin check')
+$script:GampMenuHidden = @('help', 'menu', 'mcp', 'migrate system')
 
 function Test-GampMenuAvailable {
     [Environment]::UserInteractive -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected

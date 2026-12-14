@@ -49,7 +49,7 @@ Describe 'Outils générés' {
         }
         $all = @($tools | ForEach-Object { $_.Commands.Values } | ForEach-Object Name)
         @($all | Select-Object -Unique).Count | Should -Be $all.Count
-        $expected = @(Get-GampCommand | Where-Object { -not $_.Foreground -and $_.Name -ne 'help' -and $_.Words[0] -ne 'mcp' } | ForEach-Object Name)
+        $expected = @(Get-GampCommand | Where-Object { -not $_.Foreground -and $_.Name -ne 'help' -and $_.Words[0] -ne 'mcp' -and $_.Name -notin $script:GampMenuHidden } | ForEach-Object Name)
         ($all | Sort-Object) | Should -Be ($expected | Sort-Object)
     }
 

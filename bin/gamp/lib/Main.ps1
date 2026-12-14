@@ -42,6 +42,8 @@ function Invoke-Gamp {
             $rest = @($resolved.Command.Words)
         }
         $params = ConvertTo-GampParameter $command $rest
+        # Migrations et options nouvelles : une fois par lancement, pas dans le processus relancé en administrateur
+        if (-not $globals.ElevatedResult -and $command.Words[0] -notin 'help', 'mcp', 'migrate') { Invoke-GampStartup }
 
         if ($command.RequiresAdmin -and -not (Test-GampAdmin)) {
             if ($globals.ElevatedResult) { throw (New-GampError admin_required 'Le processus relancé n''a pas obtenu les droits administrateur.') }

@@ -20,10 +20,10 @@ AfterAll {
 }
 
 Describe 'Groupes du menu' {
-    It 'chaque commande apparaît une seule fois, sauf help, menu et mcp' {
+    It 'chaque commande apparaît une seule fois, sauf les commandes cachées (help, menu, mcp, migrate system)' {
         $groups = @(Get-GampMenuGroup)
         $names = @($groups | ForEach-Object { $_.Items } | ForEach-Object { $_.Command.Name })
-        $names.Count | Should -Be (@(Get-GampCommand).Count - 3)
+        $names.Count | Should -Be (@(Get-GampCommand).Count - $script:GampMenuHidden.Count)
         @($names | Select-Object -Unique).Count | Should -Be $names.Count
         $names | Should -Not -Contain 'help'
         $names | Should -Not -Contain 'menu'

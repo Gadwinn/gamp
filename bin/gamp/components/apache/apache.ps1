@@ -234,6 +234,46 @@ function Get-GampApacheProcess {
     @($ids | Sort-Object -Unique | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
 }
 
+# Pare-feu : quand [apache] allow ouvre au réseau, règle entrante pour le httpd.exe de gamp (réseaux privés, ports
+# d'Apache, adresses d'allow seulement), groupe « gamp ». Un service ne déclenche pas la question du pare-feu : sans
+# règle, le réseau serait bloqué sans rien dire. Réglage voulu gardé dans la description pour savoir si elle est à jour.
+function Get-GampApacheFirewallName { param([Parameter(Mandatory)] $Settings) $Settings.Service }
+
+function Get-GampApacheFirewallWanted {
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings)
+    $remote = @($Settings.Allow | Where-Object { $_ -ne 'local' })
+    if (-not $remote.Count) { return $null }
+    [ordered]@{ program = $Paths.Httpd; ports = @("$($Settings.HttpPort)", "$($Settings.HttpsPort)"); remote = $remote }
+}
+
+# État : none (rien de voulu, aucune règle), current, missing, outdated, extra (règle sans objet).
+function Get-GampApacheFirewallState {
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings)
+    $wanted = Get-GampApacheFirewallWanted $Paths $Settings
+    $rule = Get-NetFirewallRule -Name (Get-GampApacheFirewallName $Settings) -ErrorAction SilentlyContinue
+    if (-not $wanted) { return $(if ($rule) { 'extra' } else { 'none' }) }
+    if (-not $rule) { return 'missing' }
+    if ($rule.Description -ceq "gamp: $(ConvertTo-Json $wanted -Compress)") { 'current' } else { 'outdated' }
+}
+
+# Crée, met à jour ou retire la règle (admin) ; Remove : retirée dans tous les cas.
+function Sync-GampApacheFirewall {
+    param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)] $Settings, [switch] $Remove)
+    $name = Get-GampApacheFirewallName $Settings
+    $state = Get-GampApacheFirewallState $Paths $Settings
+    if ($Remove -or $state -eq 'extra') {
+        if ($state -in 'none', 'missing') { return 'none' }
+        Remove-NetFirewallRule -Name $name -ErrorAction Stop
+        return 'removed'
+    }
+    if ($state -in 'none', 'current') { return $state }
+    if ($state -eq 'outdated') { Remove-NetFirewallRule -Name $name -ErrorAction Stop }
+    $wanted = Get-GampApacheFirewallWanted $Paths $Settings
+    New-NetFirewallRule -Name $name -DisplayName "gamp Apache ($((Get-GampPath).Root))" -Group 'gamp' -Description "gamp: $(ConvertTo-Json $wanted -Compress)" `
+        -Direction Inbound -Action Allow -Profile Private -Protocol TCP -LocalPort $wanted.ports -RemoteAddress $wanted.remote -Program $wanted.program -ErrorAction Stop | Out-Null
+    if ($state -eq 'outdated') { 'updated' } else { 'created' }
+}
+
 # Service Windows d'Apache : @{ name; state = absent|running|stopped|...; ours }
 function Get-GampApacheServiceInfo {
     param([Parameter(Mandatory)] $Paths, [Parameter(Mandatory)][string] $Name)

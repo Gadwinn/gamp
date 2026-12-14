@@ -59,6 +59,9 @@ Register-GampCommand -Name 'apache config' `
         $settings = Get-GampApacheSetting
         $info = Get-GampApacheServiceInfo $i.Paths $settings.Service
         $result.restarted = $false
+        if ($info.ours -and (Get-GampApacheFirewallState $i.Paths $settings) -in 'missing', 'outdated', 'extra') {
+            Add-GampWarning 'Pare-feu à mettre à jour pour [apache] allow : gamp apache service install (admin).'
+        }
         if ($info.ours -and $info.state -eq 'running' -and -not $p['no-restart']) {
             Restart-Service -Name $settings.Service -ErrorAction Stop -WarningAction SilentlyContinue
             $result.restarted = $true
@@ -157,9 +160,13 @@ Register-GampCommand -Name 'apache service install' -RequiresAdmin `
             Set-Service -Name $settings.Service -DisplayName "gamp Apache $($i.Paths.Branch)" -Description "Apache de gamp ($((Get-GampPath).Root))"
             $created = $true
         }
-        [ordered]@{ service = $settings.Service; created = $created; rightsGranted = Grant-GampServiceControl $settings.Service }
+        [ordered]@{ service = $settings.Service; created = $created; rightsGranted = Grant-GampServiceControl $settings.Service; firewall = Sync-GampApacheFirewall $i.Paths $settings }
     } `
-    -Format { param($d) if ($d.created) { "Service $($d.service) créé. Démarrer : gamp apache start" } else { "Service $($d.service) déjà présent (droits vérifiés)." } }
+    -Format {
+        param($d)
+        if ($d.created) { "Service $($d.service) créé. Démarrer : gamp apache start" } else { "Service $($d.service) déjà présent (droits vérifiés)." }
+        switch ($d.firewall) { 'created' { 'Pare-feu : Apache ouvert aux adresses de [apache] allow (réseaux privés).' } 'updated' { 'Pare-feu : règle mise à jour.' } 'removed' { 'Pare-feu : règle retirée ([apache] allow = local).' } }
+    }
 
 Register-GampCommand -Name 'apache service remove' -RequiresAdmin `
     -Summary 'Arrête et supprime le service Windows d''Apache' `
@@ -173,6 +180,7 @@ Register-GampCommand -Name 'apache service remove' -RequiresAdmin `
         if ($info.state -ne 'stopped') { Stop-Service -Name $settings.Service -ErrorAction Stop -WarningAction SilentlyContinue }
         $r = Invoke-GampNative 'sc.exe' @('delete', $settings.Service)
         if ($r.ExitCode -ne 0) { throw (New-GampError error "Suppression du service refusée : $(($r.Stdout + $r.Stderr).Trim())") }
+        [void] (Sync-GampApacheFirewall $i.Paths $settings -Remove)
         [ordered]@{ service = $settings.Service; removed = $true }
     } `
     -Format { param($d) if ($d.removed) { "Service $($d.service) supprimé." } else { "Pas de service $($d.service)." } }

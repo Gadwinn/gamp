@@ -3,7 +3,11 @@
 
 # Hors du zip de distribution (git archive)
 /.github export-ignore
-/.githooks export-ignore
 /tests export-ignore
 /docs export-ignore
 /tools export-ignore
+# Sites de l'utilisateur : jamais dans le zip (une mise à jour par dézippage ne doit rien y écraser)
+/www export-ignore
+/dist export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore

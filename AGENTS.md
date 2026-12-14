@@ -94,6 +94,8 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - `gamp mcp install [--config <string>]` : Branche gamp à Claude Desktop (serveur MCP gamp dans sa configuration)
 - `gamp mcp remove [--config <string>]` : Débranche gamp de Claude Desktop (retire le serveur MCP gamp de sa configuration)
 - `gamp menu [--no-mouse]` : Menu interactif : toutes les commandes à la souris ou au clavier (gamp sans argument)
+- `gamp migrate [--dry-run] [--mariadb-password <string>] [--cleanup]` : Reprend une ancienne installation (.bat) : réglages, MariaDB et ses bases, services, HTTPS, PATH
+- `gamp migrate system <backup>` : Étapes administrateur de gamp migrate : services, MariaDB, HTTPS, PATH système *(admin)*
 - `gamp path install` : Ajoute gamp, php et mariadb au PATH de l'utilisateur
 - `gamp path remove` : Retire du PATH de l'utilisateur les dossiers ajoutés par gamp
 - `gamp path status` : Dossiers de gamp dans le PATH de l'utilisateur, et quel php / mariadb une console trouve *(lecture seule)*
@@ -108,6 +110,7 @@ En cas d'échec, `ok` vaut `false` et `error` contient `code` (identifiant stabl
 - `gamp php use <branch>` : Change la branche de PHP par défaut (php du terminal et sites sans réglage)
 - `gamp restart` : Redémarre les services de gamp (Apache, MariaDB)
 - `gamp restore [name] [--date <string>] [--file <string>] [--users] [--force]` : Restaure une base (ou les comptes) depuis une sauvegarde
+- `gamp self-update [version] [--check] [--force]` : Met à jour gamp lui-même (dernière version publiée sur GitHub)
 - `gamp site list` : Sites de www/ : adresses, branche PHP, dossier servi *(lecture seule)*
 - `gamp site remove <site>` : Retire les réglages d'un site de gamp.ini (le dossier n'est jamais touché)
 - `gamp site set <site> <key> <value>` : Règle un site : branche PHP ou sous-dossier servi

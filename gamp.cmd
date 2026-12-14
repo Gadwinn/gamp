@@ -25,5 +25,5 @@ IF NOT DEFINED PWSH (
     EXIT /B 1
 )
 
-"%PWSH%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0bin\gamp\gamp.ps1" %*
-EXIT /B %ERRORLEVEL%
+@REM Une seule ligne : cmd la lit en entier avant de lancer gamp (gamp self-update peut remplacer ce fichier).
+"%PWSH%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0bin\gamp\gamp.ps1" %* & CALL EXIT /B %%ERRORLEVEL%%

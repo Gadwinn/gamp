@@ -6,6 +6,7 @@ tmp/*
 
 # Configuration propre à chaque installation
 /gamp.ini
+/gamp.state.json
 
 # Installés ou générés par gamp, ou propres à l'utilisateur
 /bin/apache/apache-*/

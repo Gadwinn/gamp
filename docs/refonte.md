@@ -57,6 +57,7 @@ Un seul programme remplace tous les `.bat` : ligne de commande, menu, MCP, puis 
 | AGENTS.md | règles écrites à la main (ce que `help` ne dit pas) + **index complet des commandes généré** depuis le registre (`tools/Update-AgentsMd.ps1`, un test échoue s'il n'est plus à jour) ; 2026-12-11 : une liste partielle pousserait l'IA à ne pas appeler `help` |
 | PATH | `gamp path install` ajoute au PATH **utilisateur** la racine de gamp (commande `gamp`), `bin/php/current` et `bin/mariadb/current/bin` (2026-12-11) |
 | Interfaces (2026-12-11) | MCP **indispensable** (Willy utilise beaucoup Claude Desktop) ; `-h`, `--help` et `/?` donnent l'aide d'une commande, `gamp <groupe>` seul (`gamp php`) liste ses commandes ; **menu console, pas de WPF** (validé sur prototype : pas de clignotement, souris) : `gamp` seul dans une console, trois colonnes (groupes, commandes, paramètres et résultat) générées depuis le registre, **jamais de bascule vers la ligne de commande ni de fenêtre en plus**, sauf les commandes au premier plan (`run`, `db shell`, `log --follow`) ouvertes dans un onglet de Windows Terminal ; chaque action lance `gamp <commande>` dans un processus caché (même chemin que la ligne de commande) et affiche la commande équivalente |
+| Migration 0001 (2026-12-14) | **manuelle** : `gamp migrate --dry-run` puis `gamp migrate` (un lancement de gamp ne touche jamais les services ni les données ; il signale la migration en attente) ; les migrations entre versions de gamp, elles, sont automatiques ; anciens PHP inutilisables (builds TS pour mod_php) : PHP réinstallé en NTS, **seulement la branche active** (8.6), les autres plus tard à la demande ; MariaDB 10.11 **adopté sur place** (mis au dernier correctif 10.11, bases gardées), changement de branche plus tard avec `use --migrate` ; service MariaDB renommé `gamp-mariadb`, le script Kopia de Willy passe à `gamp backup --max-age 24h` (modifié par Willy, hors repo) ; mot de passe cherché dans l'ancien `my.ini` puis `%APPDATA%\MariaDB\my.cnf`, sinon demandé ; anciens dossiers gardés jusqu'à `gamp migrate --cleanup` (jamais un dossier qui contient `data/`) ; `.bat` connus supprimés directement |
 | Scripts perso | `C:\gamp\scripts` et le nom de service `MySQL` ne sont pas des contraintes : Willy adaptera ses scripts |
 
 ## Recommandations en attente de validation
@@ -258,8 +259,32 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
   - Configuration de Claude Desktop : `pwsh -NoProfile -ExecutionPolicy Bypass -File <racine>\bin\gamp\gamp.ps1 mcp` (un client Node refuse de lancer un `.cmd` sans shell).
   - `gamp mcp install|remove [--config]` écrit cette entrée (`mcpServers.gamp`) dans `claude_desktop_config.json` : installeur classique (`%APPDATA%\Claude`) ou Microsoft Store (`%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude`, ou `%LOCALAPPDATA%\Claude-Data\claude_*` constaté chez Willy) ; reste du fichier gardé, copie `.bak-gamp-<date>`, JSON illisible refusé. Groupe « Claude Desktop » du menu, question de `gamp install` (`--claude`) si Claude Desktop est présent ; absent des outils MCP.
   - Limites : appels traités un par un, annulation ignorée ; un `install` long peut dépasser le délai du client (à vérifier).
+- **Étape 10a (migration)** : faite ; répétition générale réussie par Willy le 2026-12-14 sur une copie de `C:\gamp` (12 bases reprises, MariaDB 10.11.6 → 10.11.20, PHP 8.6 NTS avec imagick et Xdebug, HTTPS). Corrigé après : liste des extensions écrite après PHP (faux avertissements), anciens dossiers repérés avant la migration.
+  - `lib/Migration.ps1` : `gamp.state.json` à la racine (version de gamp, migrations passées) ; au lancement, migration qui ne concerne pas l'installation marquée, migration automatique appliquée, migration manuelle signalée en avertissement ; nouvelle version de gamp = nouvelles options ajoutées en commentaire à `gamp.ini`.
+  - `migrations/0001-bat.ps1`, `gamp migrate [--dry-run] [--mariadb-password] [--cleanup]` : lit l'ancienne installation (ports, `Require ip`, HTTPS, `PHP_VERSION`, extensions et directives du `php.ini` différentes de `php.ini-development`, chemins ramenés à `{root}`, dossier MariaDB qui porte les bases, son port et ses directives, services qui lancent `Apache24` ou `mariadb-*`, PATH système), plan lisible, puis : copie de sécurité (`dumps/migration-0001-<date>` : confs, `php.ini`, `my.ini`, `services.json` + `restaurer-services.cmd`, PATH système, données MariaDB), réglages dans `gamp.ini` (une option déjà présente est gardée), Apache et PHP installés à côté, extensions PECL, puis une fenêtre UAC (`migrate system`) : anciens services arrêtés et supprimés, MariaDB renommé si besoin, adopté (marqueur `adopted-<version>`) et mis à jour sur place, `gamp_ro`, services de gamp, HTTPS, ancien certificat retiré (seulement si l'ancien service Apache était celui de cette racine), PATH système nettoyé, démarrage ; enfin PATH utilisateur et anciens `.bat` supprimés. Rejouable après une erreur (MariaDB adopté repris).
+  - 8 tests (fausse ancienne installation) ; la répétition sur une copie de `C:\gamp` valide le reste (téléchargements, services, données réelles).
+  - Pare-feu : `apache service install` crée la règle entrante `<service>` (groupe `gamp`, réseaux privés, ports d'Apache, adresses de `[apache] allow`) quand `allow` ouvre au réseau ; mise à jour ou retirée au même endroit, retirée par `service remove` ; `apache config` prévient si elle n'est plus à jour. Un service n'a pas de question du pare-feu : sans règle, le réseau local serait bloqué sans rien dire.
+- **Étape 10b (distribution)** : codée.
+  - `gamp self-update [version] [--check] [--force]` : release GitHub (asset `gamp.zip`, SHA256 du champ `digest`, source `gamp` de `download list`), extraction dans `tmp/self-update`, sauvegarde puis miroir de `bin/gamp` et copie des fichiers de la racine du zip (`gamp.cmd` seulement s'il change), retour arrière si la copie échoue, puis premier lancement de la nouvelle version (migrations, options nouvelles). Refusé dans un dépôt git.
+  - `gamp.cmd` : lancement de PowerShell et sortie sur une seule ligne (`& CALL EXIT /B %%ERRORLEVEL%%`), car cmd relit le fichier après chaque commande et self-update peut le remplacer.
+  - Zip : `tools/Build-Release.ps1` (`git archive`, `export-ignore` : tests, docs, outils, `.github`, `www/`, `dist/`, `.git*`) ; CI : un tag `v<version>` égal à `bin/gamp/VERSION` publie la release avec `gamp.zip`. Hook `post-merge` et `dist/gamp.zip` local abandonnés.
+  - Repo nettoyé : anciens `.bat`, `.url`, `Apache24/conf`, installeur Ninite ; README réécrit.
+  - 5 tests : contenu du zip, dézippage par-dessus une installation (fichiers de l'utilisateur intacts), fichiers remplacés par self-update, `--check`, refus dans un dépôt git.
+  - Reste : première release (version à fixer), migration réelle de `C:\gamp`, nettoyage de fin.
 
 
+
+## Nettoyage de fin de refonte
+
+Demandé par Willy (2026-12-14) : à la fin, retirer tout ce que le développement a laissé sur le poste et qui ne sert plus (rien de mystérieux à retrouver plus tard). À vérifier au moment du nettoyage, liste tenue à jour :
+
+- Pare-feu : règles créées pendant les tests (programme sous le scratchpad : `root 2`, `rehearsal`, racines de test ; règles de blocage créées en répondant « Non » à Windows), groupe `gamp` hors règle du vrai `C:\gamp`.
+- Services `gamp-*` de test (`gamp-apache-test`, `*-rehearsal`) : déjà supprimés le 2026-12-14, à revérifier.
+- PATH de l'utilisateur : aucune racine de test (retiré le 2026-12-14, à revérifier).
+- Claude Desktop : entrée `gamp` qui pointe vers `root 2` à rebrancher sur `C:\gamp` (`gamp mcp install` depuis `C:\gamp`), copies `claude_desktop_config.json.bak-gamp-*`.
+- Dossiers du scratchpad : `root 2`, `rehearsal` (plusieurs Go), prototypes.
+- `C:\gamp` après la vraie migration : `gamp migrate --cleanup`, `mariadb-11.8.6-winx64` (base vide, à la main), fichiers `*.bak-2026*` (httpd.conf, php.ini), `scripts/kopia-before-gamp.ps1.bak-*` si inutile.
+- CA `gamp local CA` : **gardée** (celle de la vraie installation).
 
 ## Plan (après validation)
 

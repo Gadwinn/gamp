@@ -8,7 +8,7 @@ function Get-GampLibFile {
     $script:GampHome = Join-Path $script:RepoRoot 'bin\gamp'
     $files = @(Get-ChildItem "$script:GampHome\lib\*.ps1" | Sort-Object Name)
     if ($WithComponents -or $WithCommands) { $files += Get-ChildItem "$script:GampHome\components" -Filter '*.ps1' -Recurse | Sort-Object FullName }
-    if ($WithCommands) { $files += Get-ChildItem "$script:GampHome\commands\*.ps1" | Sort-Object Name }
+    if ($WithCommands) { $files += Get-ChildItem "$script:GampHome\commands\*.ps1" | Sort-Object Name; $files += Get-ChildItem "$script:GampHome\migrations\*.ps1" -ErrorAction Ignore | Sort-Object Name }
     $files
 }
 

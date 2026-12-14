@@ -72,6 +72,21 @@ Describe 'Configuration Apache générée' {
         $conf | Should -Not -Match 'Listen 8080'
     }
 
+    It 'pare-feu : règle voulue seulement si allow ouvre au réseau (ports d''Apache, adresses d''allow)' {
+        Set-TestIni "[apache]`r`nallow = local`r`nservice = gamp-apache-fwtest`r`n"
+        $s = Get-GampApacheSetting
+        Get-GampApacheFirewallWanted $paths $s | Should -BeNullOrEmpty
+        Get-GampApacheFirewallState $paths $s | Should -Be 'none'
+        Set-TestIni "[apache]`r`nallow = local, 192.168.0.0/16`r`nhttp_port = 8080`r`nservice = gamp-apache-fwtest`r`n"
+        $s = Get-GampApacheSetting
+        $w = Get-GampApacheFirewallWanted $paths $s
+        $w.program | Should -Be $paths.Httpd
+        $w.ports | Should -Be @('8080', '443')
+        $w.remote | Should -Be @('192.168.0.0/16')
+        Get-GampApacheFirewallState $paths $s | Should -Be 'missing'
+        Get-GampApacheFirewallName $s | Should -Be 'gamp-apache-fwtest'
+    }
+
     It 'ajoute les droits de service une seule fois, dans la DACL' {
         $sddl = 'D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)'
         $new = Add-GampSddlAce $sddl '(A;;RPWPCRLCLORC;;;IU)'
