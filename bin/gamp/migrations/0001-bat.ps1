@@ -311,6 +311,10 @@ function Get-GampLegacyPlan {
         }
     }
     $steps.Add("Services de gamp : $($apacheSettings.Service)$(if ($m) { ", $($mariaSettings.Service)" }) (démarrage automatique, droits de démarrage pour les utilisateurs), puis démarrés.")
+    # Adresses autorisées après migration : celles de gamp.ini si l'option y est déjà, sinon celles de l'ancien Apache
+    $allow = if (-not $Legacy.Apache -or (Test-GampIniOptionActive @('apache') 'allow')) { $apacheSettings.Allow } else { $Legacy.Apache.Allow }
+    $remote = @($allow | Where-Object { $_ -ne 'local' })
+    if ($remote.Count) { $steps.Add("Pare-feu : règle entrante $($apacheSettings.Service) pour Apache (réseaux privés, ports $($apacheSettings.HttpPort) et $($apacheSettings.HttpsPort), adresses $($remote -join ', ')).") }
     if ($Legacy.Apache -and $Legacy.Apache.Https) { $steps.Add('HTTPS local : CA de gamp reconnue par Windows (gamp https install).') }
     if ($Legacy.Apache -and $Legacy.Apache.CertThumbprint -and @($Legacy.Services | Where-Object Kind -eq 'apache').Count) {
         $steps.Add("Ancien certificat localhost ($($Legacy.Apache.CertThumbprint)) retiré des autorités de confiance de Windows.")

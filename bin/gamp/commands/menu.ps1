@@ -268,7 +268,29 @@ function Show-GampMenu {
     $groups = $State.Groups
     $group = $groups[$State.G]
     $items = $group.Items
-    $rows = $h - 6   # en-tête (3 lignes) ; en bas : séparateur, ligne d'aide, touches
+    # Touches (en bas) : coupées entre deux « · » sur autant de lignes que la largeur l'exige
+    $editing = $State.Form -and $State.Form.Editing
+    $help = switch ($State.Focus) {
+            1 { , 'clic ou ↑↓ choisir · → ouvrir · q quitter' }
+            2 { , "↑↓ choisir · → ou Entrée : paramètres · ← revenir · q quitter   $dim⚑ admin (UAC)  ↗ onglet à part$r" }
+            3 {
+                if ($editing) { , 'tape la valeur ("" = vide) · Entrée valider · Échap annuler' }
+                else {
+                    # La souris de gamp empêche la sélection du terminal, sauf avec Maj (Windows Terminal)
+                    $keys = @('↑↓ champ', '←→ choix', 'Espace cocher', 'Entrée modifier / lancer', 'Échap revenir')
+                    if (-not $State.NoMouse) { $keys += 'molette : résultat', 'Maj+glisser : sélectionner' }
+                    $keyLines = [Collections.Generic.List[string]]::new(); $cur = ''
+                    foreach ($k in $keys) {
+                        $next = if ($cur) { "$cur · $k" } else { $k }
+                        if ($cur -and $next.Length -gt $w - 2) { $keyLines.Add($cur); $cur = $k } else { $cur = $next }
+                    }
+                    $keyLines.Add($cur)
+                    , $keyLines.ToArray()
+                }
+            }
+    }
+    $help = @($help | ForEach-Object { $_ })
+    $rows = $h - 5 - $help.Count   # en-tête (3 lignes) ; en bas : séparateur, ligne d'aide, touches
 
     # Colonne 3 : description, champs, bouton, puis résultat (défilable).
     $col3 = [Collections.Generic.List[string]]::new()
@@ -354,12 +376,7 @@ function Show-GampMenu {
                elseif ($form -and $form.Message) { Format-GampMenuCell " $($form.Message)" ($w - 1) $s.Foreground.Yellow }
                else { Format-GampMenuCell " $(Get-GampMenuContext $State)" ($w - 1) }
     $lines.Add($context)
-    $help = switch ($State.Focus) {
-            1 { 'clic ou ↑↓ choisir · → ouvrir · q quitter' }
-            2 { "↑↓ choisir · → ou Entrée : paramètres · ← revenir · q quitter   $dim⚑ admin (UAC)  ↗ onglet à part$r" }
-            3 { if ($form -and $form.Editing) { 'tape la valeur ("" = vide) · Entrée valider · Échap annuler' } else { '↑↓ champ · ←→ choix · Espace cocher · Entrée modifier / lancer · Échap revenir · molette : résultat' } }
-    }
-    $lines.Add(" $dim$help$r")
+    foreach ($l in $help) { $lines.Add(" $dim$l$r") }
     # Une seule écriture sans effacer l'écran : chaque ligne écrase l'ancienne (pas de clignotement).
     $e = [char] 27
     Write-GampMenuFrame ("$e[?2026h$e[?25l$e[H" + (($lines | ForEach-Object { "$_$e[K" }) -join "`r`n") + "$e[J$e[?2026l")

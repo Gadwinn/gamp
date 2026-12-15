@@ -37,7 +37,8 @@ Describe 'Zip de distribution' {
     AfterAll { Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue }
 
     It 'contient gamp, sans tests, docs, outils ni sites' -Skip:(-not $hasGit) {
-        $names = @([IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object FullName)
+        $z = [IO.Compression.ZipFile]::OpenRead($zip)
+        try { $names = @($z.Entries | ForEach-Object FullName) } finally { $z.Dispose() }
         $names | Should -Contain 'gamp.cmd'
         $names | Should -Contain 'bin/gamp/gamp.ps1'
         $names | Should -Contain 'bin/gamp/VERSION'

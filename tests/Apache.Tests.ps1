@@ -72,6 +72,26 @@ Describe 'Configuration Apache générée' {
         $conf | Should -Not -Match 'Listen 8080'
     }
 
+    It 'configuration en place à jour ou non (gamp.ini changé, fichier en trop)' {
+        Test-GampApacheConfigCurrent | Should -BeNullOrEmpty -Because 'Apache non installé'
+        Write-GampComponentMarker $paths.Dir ([ordered]@{ component = 'apache'; version = '2.4.99'; branch = '2.4' })
+        foreach ($m in 'expires', 'deflate') { New-Item -ItemType File -Path (Join-Path $paths.Modules "mod_$m.so") -Force | Out-Null }
+        try {
+            Set-TestIni "[apache]`r`nhttp_port = 8080`r`n"
+            $s = Get-GampApacheSetting
+            Write-GampApacheConfigFile (New-GampApacheConfig $paths $s (Get-GampApacheModuleList $paths $s) $paths.GampConfDir) $paths.ConfDir
+            Test-GampApacheConfigCurrent | Should -BeTrue
+            Set-TestIni "[apache]`r`nhttp_port = 8081`r`n"
+            Test-GampApacheConfigCurrent | Should -BeFalse
+            Set-TestIni "[apache]`r`nhttp_port = 8080`r`n"
+            Set-Content -LiteralPath (Join-Path $paths.GampConfDir 'ancien.conf') -Value '#'
+            Test-GampApacheConfigCurrent | Should -BeFalse
+        }
+        finally {
+            Remove-Item -LiteralPath (Join-Path $paths.Dir 'gamp-component.json'), $paths.ConfDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'pare-feu : règle voulue seulement si allow ouvre au réseau (ports d''Apache, adresses d''allow)' {
         Set-TestIni "[apache]`r`nallow = local`r`nservice = gamp-apache-fwtest`r`n"
         $s = Get-GampApacheSetting

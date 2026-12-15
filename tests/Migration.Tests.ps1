@@ -110,6 +110,7 @@ Describe 'Migration 0001 (fausse ancienne installation)' {
         $r.Json.data.status | Should -Be 'planned'
         ($r.Json.data.steps -join "`n") | Should -Match 'http_port = 8081'
         ($r.Json.data.steps -join "`n") | Should -Match 'MariaDB 10.11'
+        ($r.Json.data.steps -join "`n") | Should -Match 'Pare-feu : règle entrante .*192\.168\.0\.0/16' -Because 'l''ancien Apache autorisait le réseau'
         @($r.Json.data.blockers).Count | Should -Be $(if (Get-GampLegacyMariaDbCredential @((Join-Path $env:APPDATA 'MariaDB\my.cnf'))) { 0 } else { 1 })
         @(Get-ChildItem -LiteralPath $root -Recurse -Force | Where-Object Name -ne 'gamp.state.json' | ForEach-Object FullName) | Should -Be $before
     }
