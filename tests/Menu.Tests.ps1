@@ -113,6 +113,25 @@ Describe 'Rendu' {
         }
     }
 
+    It 'touches du formulaire (souris active) sur deux lignes si la largeur l''exige, hauteur inchangée' {
+        $state = [pscustomobject]@{
+            Groups = @(Get-GampMenuGroup); G = 0; C = 0; Focus = 3; Form = $null; Job = $null; StatusJob = $null; Status = $null
+            Scroll = 0; Hit = @{}; Message = ''; Size = ''; W1 = 18; W2 = 26; NoMouse = $false; Handle = [IntPtr]::Zero
+        }
+        Open-GampMenuForm $state
+        $state.Focus = 3
+        foreach ($width in 150, 100) {
+            function Get-GampMenuSize { [pscustomobject]@{ Width = $width; Height = 30 } }
+            $frames.Clear()
+            Show-GampMenu $state
+            $lines = Get-VisibleLine $frames[0]
+            $lines.Count | Should -Be 30
+            foreach ($l in $lines) { $l.Length | Should -BeLessOrEqual $width }
+            ($lines -join "`n") | Should -Match 'Maj\+glisser : sélectionner'
+            @($lines | Where-Object { $_ -match '↑↓ champ|Maj\+glisser' }).Count | Should -Be $(if ($width -eq 150) { 1 } else { 2 })
+        }
+    }
+
     It 'un clic sur un champ ou le bouton agit sur la ligne affichée' {
         $state = [pscustomobject]@{
             Groups = @(Get-GampMenuGroup); G = 0; C = 0; Focus = 1; Form = $null; Job = $null; StatusJob = $null; Status = $null

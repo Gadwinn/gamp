@@ -85,6 +85,10 @@ function Invoke-GampStartup {
                     Add-GampWarning "gamp $version : nouvelles options ajoutées en commentaire à gamp.ini ($($added -join ', '))."
                 }
             }
+            # Nouvelle version : prévenir si elle génère une autre configuration d'Apache (rien n'est redémarré)
+            if ($state.Contains('version') -and (Get-Command Test-GampApacheConfigCurrent -ErrorAction Ignore)) {
+                try { if ((Test-GampApacheConfigCurrent) -eq $false) { Add-GampWarning "gamp $version : configuration d'Apache à régénérer pour appliquer cette version : gamp apache restart" } } catch { }
+            }
             $state['version'] = $version
             $changed = $true
         }
