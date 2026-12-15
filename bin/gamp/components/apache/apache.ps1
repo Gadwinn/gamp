@@ -217,6 +217,21 @@ function Update-GampApacheConfig {
     [ordered]@{ conf = $Paths.Conf; modules = $modules; port = $settings.HttpPort; test = $test.Output }
 }
 
+# La configuration en place est-elle celle que gamp générerait aujourd'hui (gamp.ini, version de gamp) ?
+# $null si Apache n'est pas installé ou jamais configuré. Rien n'est écrit (pas de Prepare : certificat, home.json).
+function Test-GampApacheConfigCurrent {
+    $i = Get-GampApacheInstalled
+    if (-not $i -or -not (Test-Path -LiteralPath $i.Paths.Conf)) { return $null }
+    $settings = Get-GampApacheSetting
+    $files = New-GampApacheConfig $i.Paths $settings (Get-GampApacheModuleList $i.Paths $settings) $i.Paths.GampConfDir
+    foreach ($k in $files.Keys) {
+        $f = Join-Path $i.Paths.ConfDir $k
+        if (-not (Test-Path -LiteralPath $f) -or [IO.File]::ReadAllText($f) -cne $files[$k]) { return $false }
+    }
+    $extra = @(Get-ChildItem -LiteralPath $i.Paths.GampConfDir -Filter '*.conf' -File -ErrorAction SilentlyContinue | Where-Object { -not $files.Contains("gamp\$($_.Name)") })
+    -not $extra.Count
+}
+
 function New-GampVcRedistRequired {
     New-GampError vcredist_required 'Apache ne démarre pas : runtime Microsoft Visual C++ absent ou trop ancien. Installer avec : gamp vcredist install'
 }

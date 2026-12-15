@@ -48,7 +48,10 @@ function Get-GampDoctorCheck {
         if (-not (Test-Path -LiteralPath $apache.Paths.Conf)) { & $add (New-GampCheck 'apache.config' error 'Configuration d''Apache absente.' 'gamp apache config') }
         elseif ($vc.installed) {
             $t = Test-GampApacheConfigFile $apache.Paths $apache.Paths.Conf
-            if ($t.Ok) { & $add (New-GampCheck 'apache.config' ok 'Configuration d''Apache valide (httpd -t).') }
+            if ($t.Ok -and (Test-GampApacheConfigCurrent) -eq $false) {
+                & $add (New-GampCheck 'apache.config' warning 'Configuration d''Apache valide mais pas à jour (gamp.ini modifié ou nouvelle version de gamp).' 'gamp apache restart')
+            }
+            elseif ($t.Ok) { & $add (New-GampCheck 'apache.config' ok 'Configuration d''Apache valide et à jour (httpd -t).') }
             else { & $add (New-GampCheck 'apache.config' error "Configuration d'Apache refusée : $($t.Output)" 'gamp apache config') }
         }
         $info = Get-GampApacheServiceInfo $apache.Paths $settings.Service

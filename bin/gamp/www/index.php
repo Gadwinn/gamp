@@ -28,6 +28,9 @@ function valid_host($name) {
     return strlen($name) <= 243 && preg_match('/^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$/', $name);
 }
 
+// Version lue à côté de la page : home.json n'est réécrit qu'à la génération d'Apache, pas par gamp self-update
+$version = is_file(__DIR__ . '/../VERSION') ? trim(file_get_contents(__DIR__ . '/../VERSION')) : v($data, 'gamp', '');
+
 $apache = v($data, 'apache', array());
 $php = v($data, 'php', array());
 $mariadb = v($data, 'mariadb');
@@ -252,7 +255,7 @@ table.diag .hint { color: var(--muted); font-size: 13px; }
         <div class="top">
             <?= $icon ?>
             <h1><a href="/">gamp</a></h1>
-            <span class="ver"><?= h(v($data, 'gamp', '')) ?></span>
+            <span class="ver"><?= h($version) ?></span>
             <?php if ($tool !== ''): ?><span class="ver">· <?= $tool === 'diag' ? 'Diagnostic' : 'PHP infos' ?> · <a href="/">accueil</a></span><?php endif ?>
         </div>
         <div class="services">

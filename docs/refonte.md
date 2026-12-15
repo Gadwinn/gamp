@@ -278,23 +278,24 @@ www/  logs/  tmp/  dumps/      dumps/ : sauvegardes de gamp backup (utilisateur)
 
 ## Nettoyage de fin de refonte
 
-Demandé par Willy (2026-12-14) : à la fin, retirer tout ce que le développement a laissé sur le poste et qui ne sert plus (rien de mystérieux à retrouver plus tard). À vérifier au moment du nettoyage, liste tenue à jour :
+Demandé par Willy (2026-12-14) : retirer tout ce que le développement a laissé sur le poste et qui ne sert plus. **Fait le 2026-12-15** :
 
-- Pare-feu : règles créées pendant les tests (programme sous le scratchpad : `root 2`, `rehearsal`, racines de test ; règles de blocage créées en répondant « Non » à Windows), groupe `gamp` hors règle du vrai `C:\gamp`.
-- Services `gamp-*` de test (`gamp-apache-test`, `*-rehearsal`) : déjà supprimés le 2026-12-14, à revérifier.
-- PATH de l'utilisateur : aucune racine de test (retiré le 2026-12-14, à revérifier).
-- Claude Desktop : entrée `gamp` qui pointe vers `root 2` à rebrancher sur `C:\gamp` (`gamp mcp install` depuis `C:\gamp`), copies `claude_desktop_config.json.bak-gamp-*`.
-- Dossiers du scratchpad : `root 2`, `rehearsal` (plusieurs Go), prototypes.
-- `C:\gamp` après la vraie migration : `gamp migrate --cleanup`, `mariadb-11.8.6-winx64` (seulement les bases système, gardé par `--cleanup` car il a un `data/` : à la main), fichiers `*.bak-2026*` (httpd.conf, php.ini), `scripts/kopia-before-gamp.ps1.bak-*` si inutile. Ancienne page `www/index.php` à supprimer pour voir celle de gamp.
-- CA `gamp local CA` : **gardée** (celle de la vraie installation).
-- Pare-feu de l'ancienne installation : règles créées par Windows pour `C:\gamp\bin\apache\Apache24\bin\httpd.exe` (et autres programmes des anciens dossiers), inutiles une fois `gamp-apache` en place.
-- `mariadb-12.3.3-winx64` : jamais initialisé (pas de `data/`), retiré par `gamp migrate --cleanup`.
-- Sauvegardes : Kopia (Before Snapshot) passé à `pwsh ... gamp.ps1 backup` sans `--max-age` (chaque snapshot refait le dump du jour, celui de 18 h part sur le Synology). Devenus inutiles dans `C:\gamp` : `scripts/backup-databases.ps1`, `restore-mariadb.ps1`, `kopia-before-gamp.ps1` (+ `.bak-*`), anciens `dumps/mariadb/*.sql` et `dumps/last-run.log` ; `kopia-nas-sync.ps1` reste.
+- Pare-feu : seule reste la règle `gamp-apache` (réseaux privés). Retirées : règles de l'ancien Apache24 et de `mysqld`, racines de test et répétition, et deux règles « Apache HTTP Server » qui autorisaient le gamp actuel sur les réseaux publics (réponse « Autoriser » à Windows).
+- Services : seuls `gamp-apache` et `gamp-mariadb`. PATH utilisateur : les trois dossiers de `C:\gamp`, PATH système sans gamp.
+- Claude Desktop rebranché sur `C:\gamp` (`gamp mcp install`), copies `claude_desktop_config.json.bak*` supprimées.
+- Scratchpad (répétition, `root 2`, prototypes), racines `%TEMP%\gamp test *`, zips de test (test corrigé), `dist/` et `gamp.state.json` du dépôt : supprimés.
+- `C:\gamp` : `gamp migrate --cleanup` (Apache24, anciens PHP, `mariadb-12.3.3-winx64`), `mariadb-11.8.6-winx64` à la main, anciens scripts de sauvegarde, anciens dumps et `last-run.log` supprimés. Kopia : `pwsh ... gamp.ps1 backup` sans `--max-age` (chaque snapshot refait le dump du jour, celui de 18 h part sur le Synology) ; `kopia-nas-sync.ps1` gardé.
+- Restent volontairement : CA `gamp local CA` (celle de l'installation), copie de sécurité `dumps/migration-0001-2026-12-15-105342` (1,8 Go) à supprimer par Willy d'ici quelques semaines, Pester dans le scratchpad tant que la session de développement continue.
 
 ## À faire (prochaine version)
 
-- PostgreSQL dans `gamp backup` (`pg_dump`, mot de passe par `pgpass.conf`) si Willy s'en sert : aujourd'hui aucune base PostgreSQL n'est sauvegardée (service `postgresql-x64-17` hors de `C:\gamp`, jamais dumpé par l'ancien script faute de `pgpass.conf`).
-- Plan de `gamp migrate` : annoncer la règle de pare-feu `gamp-apache` (créée par `apache service install` quand `[apache] allow` ouvre au réseau), absente du texte de la 1.0.0 (relevé par Willy le 2026-12-15).
+- PostgreSQL : **pas maintenant** (YAGNI, décidé avec Willy le 2026-12-15). gamp ne gère pas PostgreSQL (seulement une source de téléchargement) ; sa sauvegarde viendra le jour où PostgreSQL deviendra un composant de gamp, pour toutes les installations et pas seulement celle de Willy (pistes : `pg_dump` trouvé par le composant, bases listées d'abord et rien à faire s'il n'y en a pas, mot de passe par `pgpass.conf` sans jamais le demander, `dumps/postgresql/<date>/`). D'ici là, aucune base PostgreSQL de Willy n'est sauvegardée.
+
+Fait le 2026-12-15 (non publié) :
+
+- Configuration d'Apache pas à jour : `Test-GampApacheConfigCurrent` compare ce que gamp générerait avec les fichiers en place (sans rien écrire). Avertissement au premier lancement d'une nouvelle version (« configuration d'Apache à régénérer : gamp apache restart », rien n'est redémarré) et dans `gamp doctor` (couvre aussi un `gamp.ini` modifié sans régénération). La page d'accueil lit `bin/gamp/VERSION` : une version seule ne change pas la configuration générée.
+- Plan de `gamp migrate` : annonce la règle de pare-feu quand les adresses autorisées ouvrent au réseau.
+- Menu : « Maj+glisser : sélectionner » dans les touches du formulaire, qui passent sur une deuxième ligne quand la largeur l'exige (la souris de gamp bloque la sélection du terminal, sauf avec Maj ; `--no-mouse` la rend aussi). Pas de touche de copie : Maj+glisser suffit.
 
 ## Plan (après validation)
 
